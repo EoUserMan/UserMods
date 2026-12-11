@@ -34,8 +34,15 @@ jobs:
             echo "Android manifest not found."
             exit 1
           fi
-          sed -i 's/android:label="[^"]*"/android:label="UserMods"/' "$manifest"
+          version="$(sed -n 's/^version: *//p' pubspec.yaml | head -n1 | cut -d+ -f1)"
+          if [ -z "$version" ]; then
+            echo "Could not read app version from pubspec.yaml."
+            exit 1
+          fi
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          sed -i "s/android:label=\"[^\"]*\"/android:label=\"UserMods $version\"/" "$manifest"
           grep -n 'android:label' "$manifest"
+          echo "APK display name: UserMods $version"
 
       - name: Configure Android compile SDK
         shell: bash
@@ -64,9 +71,13 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
+      - name: Name versioned APK
+        shell: bash
+        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/UserMods-${APP_VERSION}.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: UserMods-Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: UserMods-${{ env.APP_VERSION }}-Android-APK
+          path: build/app/outputs/flutter-apk/UserMods-${{ env.APP_VERSION }}.apk
           if-no-files-found: error
