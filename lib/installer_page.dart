@@ -34,7 +34,6 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['zip'],
-        withData: true,
       );
       if (!mounted) return;
       if (result.isEmpty) {
@@ -46,9 +45,13 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
       }
 
       final picked = result.single;
-      final bytes = picked.bytes;
-      if (bytes == null || bytes.isEmpty) {
-        throw const FormatException('Não foi possível ler os bytes do ZIP.');
+      final selectedPath = picked.path;
+      if (selectedPath == null || selectedPath.isEmpty) {
+        throw const FormatException('O seletor não forneceu um caminho de arquivo legível.');
+      }
+      final bytes = await File(selectedPath).readAsBytes();
+      if (bytes.isEmpty) {
+        throw const FormatException('O arquivo ZIP está vazio.');
       }
       if (bytes.length > 250 * 1024 * 1024) {
         throw const FormatException('O pacote excede o limite de 250 MB.');
