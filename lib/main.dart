@@ -235,7 +235,7 @@ class _ImportPageState extends State<ImportPage> {
   Future<void> pickFile() async {
     setState(() => picking = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['dll', 'zip', 'apk'],
         withData: false,
