@@ -40,9 +40,9 @@ jobs:
             exit 1
           fi
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
-          sed -i "s/android:label=\"[^\"]*\"/android:label=\"UserMods $version\"/" "$manifest"
+          sed -i "s/android:label=\"[^\"]*\"/android:label=\"UserMods\"/" "$manifest"
           grep -n 'android:label' "$manifest"
-          echo "APK display name: UserMods $version"
+          echo "APK display name: UserMods"
 
       - name: Configure Android compile SDK
         shell: bash
