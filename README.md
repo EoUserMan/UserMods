@@ -20,3 +20,18 @@ UserMods is EoUser's mod library and companion app. Development starts with Andr
 ## Build
 
 The GitHub Actions workflow **Build Android APK** generates the Android platform project, analyzes the Flutter code, builds a release APK, and uploads it as an artifact.
+
+
+## Profile, creator applications and account status
+
+- The profile includes a visual verification badge and two-tone creator-tag preview.
+- The creator application form validates the submitted fields locally. A real submission queue, Google/Starlight authentication, account sessions, and the EoUser Host+ administration panel require a secured backend and credentials; they are not activated by this client-only build.
+- The Friend ID currently prefilled in the form is the owner-provided value `closesense#5474`. This does not itself grant verified or administrator privileges.
+- The verification badge and creator tags are intended to be exclusive to UserMods and must be returned by the trusted UserMods service after account authentication.
+
+## Android limitations and next integrations
+
+- Android does not allow an ordinary app to duplicate another app's private data or silently create a second full installation. Among Us detection and any supported launch/integration need a separate Android implementation; the app must not claim to clone the game until this is technically supported.
+- UserMods can collect its own Flutter/app crash diagnostics. It cannot reliably intercept another app's private crash logs without OS-supported access.
+- The optimization screen currently controls UserMods preferences only. Device-wide or game-level optimization requires specific Android APIs and permissions and must not be represented as a guaranteed FPS boost.
+- Imported DLL files are stored as files only; Windows DLL execution is not supported on Android.
