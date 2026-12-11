@@ -37,7 +37,7 @@ jobs:
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           if 'com.innersloth.spacemafia' not in s:
-              s = s.replace('<application', '<queries><package android:name="com.innersloth.spacemafia"/></queries>\\n    <application', 1)
+              s = s.replace('<application', '<queries><package android:name="com.innersloth.spacemafia"/></queries>\n    <application', 1)
           p.write_text(s)
           PY
 
