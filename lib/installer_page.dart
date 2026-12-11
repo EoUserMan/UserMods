@@ -2,8 +2,14 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+
+const int _maxZipBytes = 150 * 1024 * 1024;
+const int _maxExpandedBytes = 450 * 1024 * 1024;
+const int _maxSingleFileBytes = 128 * 1024 * 1024;
+const int _maxEntries = 5000;
 
 class BepInExInstallerPage extends StatefulWidget {
   const BepInExInstallerPage({super.key});
@@ -18,18 +24,17 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
   String? packageName;
   String? preparedPath;
   List<String> checks = const [];
-  bool valid = false;
 
   Future<void> selectAndPrepare() async {
     if (busy) return;
     setState(() {
       busy = true;
-      status = 'Selecionando pacote...';
+      status = 'Selecione o pacote BepInEx...';
       checks = const [];
-      valid = false;
       preparedPath = null;
     });
 
+    Directory? temporary;
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -37,100 +42,106 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
       );
       if (!mounted) return;
       if (result.isEmpty) {
-        setState(() {
-          busy = false;
-          status = 'Seleção cancelada.';
-        });
+        setState(() => status = 'Seleção cancelada.');
         return;
       }
 
       final picked = result.single;
-      final selectedPath = picked.path;
-      if (selectedPath == null || selectedPath.isEmpty) {
-        throw const FormatException('O seletor não forneceu um caminho de arquivo legível.');
+      final zipPath = picked.path;
+      if (zipPath == null || zipPath.isEmpty) {
+        throw const FormatException('Não foi possível acessar o arquivo selecionado.');
       }
-      final bytes = await File(selectedPath).readAsBytes();
-      if (bytes.isEmpty) {
-        throw const FormatException('O arquivo ZIP está vazio.');
-      }
-      if (bytes.length > 250 * 1024 * 1024) {
-        throw const FormatException('O pacote excede o limite de 250 MB.');
+      final zip = File(zipPath);
+      final zipSize = await zip.length();
+      if (zipSize == 0 || zipSize > _maxZipBytes) {
+        throw const FormatException('O ZIP está vazio ou excede o limite de 150 MB.');
       }
 
       setState(() {
         packageName = picked.name;
-        status = 'Verificando estrutura do pacote...';
+        status = 'Verificando e extraindo em segundo plano...';
       });
 
-      final decoded = ZipDecoder().decodeBytes(bytes);
-      final files = <String, List<int>>{};
-      for (final entry in decoded) {
-        if (!entry.isFile) continue;
-        final normalized = entry.name.replaceAll('\\\\', '/');
-        if (normalized.startsWith('/') ||
-            normalized.split('/').any((part) => part == '..')) {
-          throw const FormatException('O ZIP contém um caminho inseguro.');
-        }
-        final marker = normalized.indexOf('BepInEx/');
-        if (marker < 0) continue;
-        final relative = normalized.substring(marker + 'BepInEx/'.length);
-        if (relative.isEmpty) continue;
-        final content = entry.content;
-        if (content is! List<int>) {
-          throw const FormatException('Um arquivo do pacote não pôde ser lido.');
-        }
-        files[relative] = content;
+      final support = await getApplicationSupportDirectory();
+      final root = Directory('${support.path}/eouserloader');
+      await root.create(recursive: true);
+      temporary = Directory('${root.path}/BepInEx.staging.tmp');
+      if (await temporary.exists()) {
+        await temporary.delete(recursive: true);
       }
+      await temporary.create(recursive: true);
 
-      final required = <String, bool>{
-        'Configuração BepInEx.cfg': files.containsKey('config/BepInEx.cfg'),
-        'Assemblies de interop': files.keys.any((p) => p.startsWith('interop/') && p.endsWith('.dll')),
-        'Pasta de plugins': files.keys.any((p) => p.startsWith('plugins/')),
-        'Metadados de versão': files.containsKey('erikore.json'),
-      };
-      final resultLines = required.entries
-          .map((e) => '${e.value ? 'OK' : 'Ausente'} • ${e.key}')
-          .toList();
-      final isValid = required.values.where((v) => v).length >= 3 &&
-          required['Configuração BepInEx.cfg']! &&
-          required['Assemblies de interop']!;
+      // Descompressão fora da thread da interface para evitar congelamentos.
+      final report = await compute(_extractAndValidateZip, <String, String>{
+        'zipPath': zipPath,
+        'outputPath': temporary.path,
+      });
+
+      final foundConfig = report['config'] == true;
+      final foundInterop = report['interop'] == true;
+      final foundPlugins = report['plugins'] == true;
+      final foundNative = report['native'] == true;
+      final foundCore = report['core'] == true;
+      final lines = <String>[
+        '${foundConfig ? 'OK' : 'Ausente'} • Configuração BepInEx.cfg',
+        '${foundCore ? 'OK' : 'Ausente'} • Core BepInEx',
+        '${foundInterop ? 'OK' : 'Ausente'} • Assemblies de interop',
+        '${foundPlugins ? 'OK' : 'Ausente'} • Diretório de plugins',
+        '${foundNative ? 'OK' : 'Ausente'} • Bibliotecas nativas .so',
+        'OK • ${report['fileCount']} arquivos extraídos',
+        'OK • ${report['expandedBytes']} bytes descompactados',
+      ];
+      final isValid = foundConfig && foundInterop && foundCore;
 
       if (!mounted) return;
       setState(() {
-        checks = resultLines;
-        valid = isValid;
+        checks = lines;
         status = isValid
-            ? 'Pacote reconhecido. Preparando arquivos...'
-            : 'Pacote incompleto ou incompatível com este formato.';
+            ? 'Pacote validado. Finalizando instalação segura...'
+            : 'Pacote incompleto: faltam componentes essenciais do BepInEx.';
       });
-
-      if (!isValid) return;
-
-      final support = await getApplicationSupportDirectory();
-      final destination = Directory('${support.path}/eouserloader/staging/BepInEx');
-      if (await destination.exists()) {
-        await destination.delete(recursive: true);
+      if (!isValid) {
+        await temporary.delete(recursive: true);
+        temporary = null;
+        return;
       }
-      await destination.create(recursive: true);
 
-      for (final item in files.entries) {
-        final output = File('${destination.path}/${item.key}');
-        await output.parent.create(recursive: true);
-        await output.writeAsBytes(item.value, flush: false);
+      // Troca atômica: mantém a versão anterior até a nova cópia estar completa.
+      final destination = Directory('${root.path}/BepInEx');
+      final backup = Directory('${root.path}/BepInEx.backup');
+      if (await backup.exists()) await backup.delete(recursive: true);
+      var movedOld = false;
+      try {
+        if (await destination.exists()) {
+          await destination.rename(backup.path);
+          movedOld = true;
+        }
+        await temporary.rename(destination.path);
+        temporary = null;
+        if (await backup.exists()) await backup.delete(recursive: true);
+      } catch (_) {
+        if (movedOld && !await destination.exists() && await backup.exists()) {
+          await backup.rename(destination.path);
+        }
+        rethrow;
       }
 
       if (!mounted) return;
       setState(() {
         preparedPath = destination.path;
-        status = 'Pacote validado e preparado no armazenamento privado do UserMods.';
+        status = 'Arquivos BepInEx preparados e verificados no armazenamento privado do UserMods.';
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        valid = false;
-        status = 'Falha ao preparar pacote: $error';
-      });
+      setState(() => status = 'Falha segura: $error');
     } finally {
+      if (temporary != null && await temporary.exists()) {
+        try {
+          await temporary.delete(recursive: true);
+        } catch (_) {
+          // A próxima execução remove a pasta temporária abandonada.
+        }
+      }
       if (mounted) setState(() => busy = false);
     }
   }
@@ -150,19 +161,15 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                 height: 44,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF8B6CFF), accent],
-                  ),
+                  gradient: const LinearGradient(colors: [Color(0xFF8B6CFF), accent]),
                 ),
                 child: const Icon(Icons.build_circle_outlined, color: Colors.white),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('EoUserLoader', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-                  Text('Instalador BepInEx • Android', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                ]),
-              ),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('EoUserLoader', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                Text('Instalador BepInEx • Android', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              ])),
               const Icon(Icons.android, color: accent, size: 27),
             ]),
             const SizedBox(height: 24),
@@ -177,7 +184,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                 const Text('Preparar pacote BepInEx', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 const Text(
-                  'Selecione um ZIP contendo a pasta BepInEx. O instalador verifica os arquivos essenciais e prepara uma cópia privada para as próximas etapas.',
+                  'Valida os componentes, extrai em segundo plano e só substitui a instalação anterior depois de verificar a nova cópia.',
                   style: TextStyle(color: Colors.white70, height: 1.45, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
@@ -188,7 +195,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                     icon: busy
                         ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.folder_zip_outlined),
-                    label: Text(busy ? 'Processando pacote...' : 'Selecionar ZIP do BepInEx'),
+                    label: Text(busy ? 'Preparando com segurança...' : 'Selecionar ZIP do BepInEx'),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF8B6CFF),
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -233,7 +240,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                 Icon(Icons.info_outline, color: Colors.orangeAccent, size: 19),
                 SizedBox(width: 10),
                 Expanded(child: Text(
-                  'Esta primeira etapa apenas valida e prepara os arquivos no espaço privado do UserMods. Ainda não instala componentes no Among Us, não injeta bibliotecas e não inicia o jogo. Para isso será necessário implementar o bootstrap nativo ARM64 compatível com a versão instalada.',
+                  'Esta etapa prepara os arquivos no espaço privado do UserMods. Ainda não instala o BepInEx dentro do processo do Among Us nem carrega DLLs no jogo. Para isso falta o bootstrap nativo ARM64 específico e compatível com a versão instalada.',
                   style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.45),
                 )),
               ]),
@@ -245,6 +252,74 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
   }
 }
 
+// Executada em isolate: limita tamanho, quantidade de arquivos e caminhos ZIP.
+Future<Map<String, Object>> _extractAndValidateZip(Map<String, String> args) async {
+  final zipBytes = await File(args['zipPath']!).readAsBytes();
+  final archive = ZipDecoder().decodeBytes(zipBytes);
+  if (archive.length > _maxEntries) {
+    throw const FormatException('O ZIP contém arquivos demais.');
+  }
+
+  final outputRoot = Directory(args['outputPath']!);
+  var expanded = 0;
+  var count = 0;
+  var config = false;
+  var interop = false;
+  var plugins = false;
+  var native = false;
+  var core = false;
+
+  for (final entry in archive) {
+    if (!entry.isFile) continue;
+    final name = entry.name.replaceAll('\\\\', '/');
+    final parts = name.split('/');
+    if (name.startsWith('/') ||
+        name.contains(':') ||
+        name.contains(String.fromCharCode(0)) ||
+        parts.any((part) => part == '..' || part == '.')) {
+      throw const FormatException('O ZIP contém um caminho inseguro.');
+    }
+    final marker = name.indexOf('BepInEx/');
+    if (marker < 0) continue;
+    final relative = name.substring(marker + 'BepInEx/'.length);
+    if (relative.isEmpty) continue;
+
+    final data = entry.content;
+    if (data is! List<int>) {
+      throw const FormatException('Um arquivo do pacote não pôde ser lido.');
+    }
+    if (data.length > _maxSingleFileBytes) {
+      throw const FormatException('Um arquivo individual excede 128 MB.');
+    }
+    expanded += data.length;
+    if (expanded > _maxExpandedBytes) {
+      throw const FormatException('O conteúdo descompactado excede 450 MB.');
+    }
+
+    final target = File('${outputRoot.path}/$relative');
+    await target.parent.create(recursive: true);
+    await target.writeAsBytes(data, flush: false);
+    count++;
+
+    final lower = relative.toLowerCase();
+    if (lower == 'config/bepinex.cfg') config = true;
+    if (lower.startsWith('interop/') && lower.endsWith('.dll')) interop = true;
+    if (lower.startsWith('plugins/')) plugins = true;
+    if (lower.endsWith('.so')) native = true;
+    if (lower == 'core/bepinex.core.dll' || lower == 'core/bepinex.dll') core = true;
+  }
+
+  return <String, Object>{
+    'config': config,
+    'interop': interop,
+    'plugins': plugins,
+    'native': native,
+    'core': core,
+    'fileCount': count,
+    'expandedBytes': expanded,
+  };
+}
+
 class _StatusCard extends StatelessWidget {
   final String status;
   final bool success;
@@ -254,16 +329,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFF141B2B),
-      borderRadius: BorderRadius.circular(15),
-    ),
+    decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(15)),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(
-        success ? Icons.check_circle : busy ? Icons.sync : Icons.info_outline,
-        color: success ? const Color(0xFF42D9CE) : Colors.white54,
-        size: 20,
-      ),
+      Icon(success ? Icons.check_circle : busy ? Icons.sync : Icons.info_outline,
+        color: success ? const Color(0xFF42D9CE) : Colors.white54, size: 20),
       const SizedBox(width: 10),
       Expanded(child: Text(status, style: const TextStyle(fontSize: 12, height: 1.4, color: Colors.white70))),
     ]),
