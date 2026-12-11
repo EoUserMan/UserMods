@@ -177,9 +177,10 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
         preparedPath = destination.path;
         status = 'Arquivos BepInEx preparados e verificados no armazenamento privado do UserMods.';
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      await _appendInstallerLog(error, stackTrace);
       if (!mounted) return;
-      setState(() => status = 'Falha segura: $error');
+      setState(() => status = 'Falha segura: $error. O detalhe foi salvo no log do EoUserLoader.');
     } finally {
       if (temporary != null && await temporary.exists()) {
         try {
@@ -427,4 +428,22 @@ class _InfoCard extends StatelessWidget {
       SelectableText(value, style: const TextStyle(fontSize: 11, color: Colors.white70)),
     ]),
   );
+}
+
+
+Future<void> _appendInstallerLog(Object error, StackTrace stackTrace) async {
+  try {
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory('${support.path}/eouserloader/logs');
+    await directory.create(recursive: true);
+    final file = File('${directory.path}/installer.log');
+    final timestamp = DateTime.now().toIso8601String();
+    await file.writeAsString(
+      '[$timestamp] INSTALLER ERROR\\n$error\\n$stackTrace\\n\\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+  } catch (_) {
+    // A falha do próprio logger nunca deve derrubar a tela do instalador.
+  }
 }
