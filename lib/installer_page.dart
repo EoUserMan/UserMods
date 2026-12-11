@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 const int _maxZipBytes = 150 * 1024 * 1024;
@@ -24,6 +25,51 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
   String? packageName;
   String? preparedPath;
   List<String> checks = const [];
+  static const MethodChannel _gameChannel = MethodChannel('com.eouser.usermods/amongus');
+  String gameStatus = 'Among Us ainda não verificado.';
+  String? gameVersion;
+  bool gameInstalled = false;
+  bool checkingGame = false;
+
+  Future<void> checkAmongUs() async {
+    setState(() => checkingGame = true);
+    try {
+      final result = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
+      final installed = result?['installed'] == true;
+      if (!mounted) return;
+      setState(() {
+        gameInstalled = installed;
+        gameVersion = result?['versionName']?.toString();
+        gameStatus = installed
+            ? 'Among Us encontrado${gameVersion == null ? '' : ' • versão $gameVersion'}.'
+            : 'Among Us oficial não está instalado neste dispositivo.';
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => gameStatus = 'Não foi possível verificar o jogo: ${error.message}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => gameStatus = 'O componente Android ainda não está disponível nesta build.');
+    } finally {
+      if (mounted) setState(() => checkingGame = false);
+    }
+  }
+
+  Future<void> launchAmongUs() async {
+    try {
+      final launched = await _gameChannel.invokeMethod<bool>('launch') ?? false;
+      if (!mounted) return;
+      setState(() => gameStatus = launched
+          ? 'Solicitação de abertura enviada ao Android.'
+          : 'Não foi possível abrir o Among Us. Verifique se está instalado.');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => gameStatus = 'Falha ao abrir o jogo: ${error.message}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => gameStatus = 'O componente Android ainda não está disponível nesta build.');
+    }
+  }
 
   Future<void> selectAndPrepare() async {
     if (busy) return;
@@ -173,6 +219,33 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
               const Icon(Icons.android, color: accent, size: 27),
             ]),
             const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(18)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Among Us instalado', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 7),
+                Text(gameStatus, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: checkingGame ? null : checkAmongUs,
+                    icon: checkingGame ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
+                    label: const Text('Verificar'),
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: gameInstalled ? launchAmongUs : null,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Abrir jogo'),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF42D9CE), foregroundColor: const Color(0xFF07151A)),
+                  )),
+                ]),
+                const SizedBox(height: 6),
+                const Text('O UserMods abre a instalação oficial existente. Não cria uma cópia independente nem instala um APK de terceiros.', style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4)),
+              ]),
+            ),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
