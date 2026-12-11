@@ -4,7 +4,7 @@ UserMods is EoUser's mod library and companion app. Development starts with Andr
 
 ## First version
 
-- Home screen and app navigation
+- Android launcher display name: **UserMods** (the Dart package identifier remains lowercase as required by Flutter)\n- Home screen and app navigation
 - Initial library entries: **OnePlayer** and **Color**
 - File import picker for DLL, ZIP and APK files
 - Optimization settings for the UserMods app
