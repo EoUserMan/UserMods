@@ -115,11 +115,11 @@ jobs:
 
       - name: Name versioned APK
         shell: bash
-        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/UserMods-${APP_VERSION}.apk"
+        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/UserMods ${APP_VERSION}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: UserMods-${{ env.APP_VERSION }}-Android-APK
-          path: build/app/outputs/flutter-apk/UserMods-${{ env.APP_VERSION }}.apk
+          path: build/app/outputs/flutter-apk/UserMods ${{ env.APP_VERSION }}.apk
           if-no-files-found: error
