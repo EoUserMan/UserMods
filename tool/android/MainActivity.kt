@@ -31,7 +31,7 @@ class MainActivity : FlutterActivity() {
                                 mapOf(
                                     "installed" to true,
                                     "versionName" to info.versionName,
-                                    "versionCode" to info.longVersionCode
+                                    "versionCode" to if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
                                 )
                             )
                         } catch (_: PackageManager.NameNotFoundException) {
