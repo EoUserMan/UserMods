@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'installer_page.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -63,6 +64,7 @@ class _UserModsShellState extends State<UserModsShell> {
       const OptimizationPage(),
       const SettingsPage(),
       const ProfilePage(),
+      const BepInExInstallerPage(),
     ];
 
     return Scaffold(
@@ -81,6 +83,7 @@ class _UserModsShellState extends State<UserModsShell> {
           NavigationDestination(icon: Icon(Icons.bolt_rounded), label: 'Optimize'),
           NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Ajustes'),
           NavigationDestination(icon: Icon(Icons.verified_user_rounded), label: 'Perfil'),
+          NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'Loader'),
         ],
       ),
     );
