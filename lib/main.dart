@@ -238,11 +238,10 @@ class _ImportPageState extends State<ImportPage> {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['dll', 'zip', 'apk'],
-        withData: false,
       );
       if (!mounted) return;
-      if (result != null && result.files.isNotEmpty) {
-        final file = result.files.single;
+      if (result.isNotEmpty) {
+        final file = result.single;
         widget.onImported(file.name);
         final isDll = file.extension?.toLowerCase() == 'dll';
         ScaffoldMessenger.of(context).showSnackBar(
