@@ -661,7 +661,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final _formKey = GlobalKey<FormState>();
-  final _friendId = TextEditingController();
+  final _friendId = TextEditingController(text: 'closesense#5474');
   final _channel = TextEditingController();
   final _channelUrl = TextEditingController();
   final _reason = TextEditingController();
