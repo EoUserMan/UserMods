@@ -25,6 +25,22 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser.usermods .
 
+      - name: Configure Among Us Android bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="android/app/src/main/kotlin/com/eouser/usermods/usermods"
+          mkdir -p "$target"
+          cp tool/android/MainActivity.kt "$target/MainActivity.kt"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          if 'com.innersloth.spacemafia' not in s:
+              s = s.replace('<application', '<queries><package android:name="com.innersloth.spacemafia"/></queries>\\n    <application', 1)
+          p.write_text(s)
+          PY
+
       - name: Set Android app display name
         shell: bash
         run: |
