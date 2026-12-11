@@ -27,11 +27,13 @@ class MainActivity : FlutterActivity() {
                                 @Suppress("DEPRECATION")
                                 packageManager.getPackageInfo(amongUsPackage, 0)
                             }
+                            @Suppress("DEPRECATION")
+                            val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                             result.success(
                                 mapOf(
                                     "installed" to true,
                                     "versionName" to info.versionName,
-                                    "versionCode" to if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                                    "versionCode" to versionCode
                                 )
                             )
                         } catch (_: PackageManager.NameNotFoundException) {
