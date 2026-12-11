@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  file_picker: ^8.1.7
+  file_picker: ^13.6.1
 
 dev_dependencies:
   flutter_test:
