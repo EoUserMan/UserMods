@@ -62,6 +62,7 @@ class _UserModsShellState extends State<UserModsShell> {
       ),
       const OptimizationPage(),
       const SettingsPage(),
+      const ProfilePage(),
     ];
 
     return Scaffold(
@@ -79,6 +80,7 @@ class _UserModsShellState extends State<UserModsShell> {
           NavigationDestination(icon: Icon(Icons.file_upload_outlined), label: 'Importar'),
           NavigationDestination(icon: Icon(Icons.bolt_rounded), label: 'Optimize'),
           NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Ajustes'),
+          NavigationDestination(icon: Icon(Icons.verified_user_rounded), label: 'Perfil'),
         ],
       ),
     );
@@ -649,4 +651,153 @@ class SettingsTile extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.white54)),
       );
+}
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _friendId = TextEditingController();
+  final _channel = TextEditingController();
+  final _channelUrl = TextEditingController();
+  final _reason = TextEditingController();
+  String _platform = 'YouTube';
+  bool _sent = false;
+
+  @override
+  void dispose() {
+    _friendId.dispose();
+    _channel.dispose();
+    _channelUrl.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submitRequest() {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _sent = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Formulário validado. O envio ao painel será conectado em uma atualização futura.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PageTitle(title: 'Perfil e verificação', subtitle: 'Identidade, selo e solicitações de criador.'),
+          const SizedBox(height: 20),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: violet.withValues(alpha: .28))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('PRÉVIA DO PERFIL', style: TextStyle(color: cyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+              const SizedBox(height: 15),
+              Row(children: [
+                Container(width: 48, height: 48, decoration: BoxDecoration(gradient: const LinearGradient(colors: [violet, cyan]), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.person_rounded, color: Colors.white, size: 27)),
+                const SizedBox(width: 12),
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Seu nome', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    SizedBox(width: 6),
+                    VerifiedMark(color: Color(0xFF42A5F5)),
+                  ]),
+                  SizedBox(height: 7),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    ProfileTag(label: 'CRIADOR', first: Color(0xFF8B6CFF), second: Color(0xFF42D9CE)),
+                    SizedBox(width: 6),
+                    ProfileTag(label: 'DUAS CORES', first: Color(0xFFFF8A65), second: Color(0xFFFFD54F)),
+                  ]),
+                ])),
+              ]),
+              const SizedBox(height: 12),
+              Text('Exemplo visual. O selo e as tags reais serão atribuídos pelo painel administrativo.', style: TextStyle(color: Colors.white.withValues(alpha: .55), fontSize: 11, height: 1.4)),
+            ]),
+          ),
+          const SizedBox(height: 22),
+          const SectionHeading(title: 'Solicitar tag CC'),
+          const SizedBox(height: 7),
+          Text('Preencha os dados para solicitar uma análise como criador de conteúdo.', style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12, height: 1.45)),
+          const SizedBox(height: 14),
+          Form(key: _formKey, child: Column(children: [
+            _profileField(controller: _friendId, label: 'Friend ID', hint: 'Seu Friend Code do Among Us', icon: Icons.tag_rounded),
+            const SizedBox(height: 11),
+            _profileField(controller: _channel, label: 'Nome do canal', hint: 'Nome do seu canal ou perfil', icon: Icons.account_circle_outlined),
+            const SizedBox(height: 11),
+            DropdownButtonFormField<String>(
+              value: _platform,
+              decoration: _fieldDecoration('Plataforma', Icons.video_library_outlined),
+              items: const ['YouTube', 'TikTok', 'Twitch', 'Outra'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+              onChanged: (value) => setState(() => _platform = value ?? 'YouTube'),
+            ),
+            const SizedBox(height: 11),
+            _profileField(controller: _channelUrl, label: 'Link do canal', hint: 'https://...', icon: Icons.link_rounded, keyboardType: TextInputType.url),
+            const SizedBox(height: 11),
+            _profileField(controller: _reason, label: 'Por que deseja a tag CC?', hint: 'Conte um pouco sobre seu conteúdo', icon: Icons.edit_note_rounded, maxLines: 3),
+            const SizedBox(height: 15),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _submitRequest,
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text('Enviar solicitação'),
+              style: FilledButton.styleFrom(backgroundColor: violet, padding: const EdgeInsets.symmetric(vertical: 14)),
+            )),
+            if (_sent) ...[
+              const SizedBox(height: 10),
+              const InfoNote(icon: Icons.info_outline_rounded, text: 'Seus dados foram validados nesta prévia. O envio real e a análise pelo EoUser Host+ ainda precisam da integração com o servidor.'),
+            ],
+          ])),
+          const SizedBox(height: 18),
+          const InfoNote(icon: Icons.verified_user_outlined, text: 'O selo de verificado e as tags oficiais não podem ser escolhidos pelo usuário. Eles serão concedidos ou removidos por você no painel do EoUser Host+, usando o Friend ID.'),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileField({required TextEditingController controller, required String label, required String hint, required IconData icon, TextInputType? keyboardType, int maxLines = 1}) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      style: const TextStyle(fontSize: 13),
+      decoration: _fieldDecoration(label, icon).copyWith(hintText: hint),
+      validator: (value) => (value == null || value.trim().isEmpty) ? 'Preencha este campo.' : null,
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label, IconData icon) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, size: 19),
+    filled: true,
+    fillColor: panel,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .08))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .08))),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: violet)),
+  );
+}
+
+class VerifiedMark extends StatelessWidget {
+  final Color color;
+  const VerifiedMark({super.key, required this.color});
+  @override
+  Widget build(BuildContext context) => Icon(Icons.verified_rounded, color: color, size: 19);
+}
+
+class ProfileTag extends StatelessWidget {
+  final String label;
+  final Color first;
+  final Color second;
+  const ProfileTag({super.key, required this.label, required this.first, required this.second});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(gradient: LinearGradient(colors: [first, second]), borderRadius: BorderRadius.circular(6)),
+    child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
+  );
 }
