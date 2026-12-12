@@ -118,22 +118,40 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _registerLink() async {
-    final expiry = _readExpiry(_linkController.text);
-    if (expiry == null) {
-      setState(() => _message = 'Não encontrei um prazo exp (Unix/JWT) nesse link. O link não foi validado nem salvo como login.');
+    final raw = _linkController.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _message = 'Cole o endereço da página depois de entrar em Merge Google Play.');
       return;
     }
-    final date = DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
+
+    Uri? uri;
+    try {
+      uri = Uri.parse(raw);
+    } catch (_) {}
+    if (uri == null || !uri.hasScheme || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+      setState(() => _message = 'Endereço inválido. Copie o link completo da barra do navegador e cole aqui.');
+      return;
+    }
+
+    // Starlight-style handoff: the URL shared/copied from the Innersloth
+    // Merge Google Play page is the input. A one-hour timer mirrors the
+    // documented re-login interval; it is not proof that Google auth worked.
+    final expiry = _readExpiry(raw);
+    final date = expiry == null
+        ? DateTime.now().add(const Duration(hours: 1))
+        : DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
     if (!date.isAfter(DateTime.now())) {
-      setState(() => _message = 'Esse link já informa um prazo expirado.');
+      setState(() => _message = 'Esse endereço contém um prazo expirado. Faça o Merge Google Play novamente.');
       return;
     }
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_expiryKey, expiry);
+    await prefs.setInt(_expiryKey, date.millisecondsSinceEpoch ~/ 1000);
+    if (!mounted) return;
     setState(() {
       _expiresAt = date;
       _remaining = date.difference(DateTime.now());
-      _message = 'Cronômetro iniciado com o prazo encontrado. Isso não confirma a autenticação.';
+      _message = 'Endereço recebido e prazo de 1 hora iniciado. Para concluir o login real, o runtime precisa consumir o retorno de autenticação do Starlight; este cronômetro sozinho não autentica a conta.';
     });
   }
 
@@ -177,7 +195,7 @@ class _AccountPageState extends State<AccountPage> {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Entre pelo site da Innersloth. Você pode compartilhar o link diretamente com UserMods ou copiar o link no site e colar manualmente aqui.',
+            'Abra o site da Innersloth, toque em Merge Google Play, entre com sua conta Google e copie o endereço da página no navegador. Volte aqui, cole o endereço e toque em Enviar link e iniciar login. Também pode usar Compartilhar → UserMods.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
@@ -193,8 +211,8 @@ class _AccountPageState extends State<AccountPage> {
             maxLines: 4,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              labelText: 'Link de login da Innersloth',
-              hintText: 'Cole aqui o link copiado do site...',
+              labelText: 'Link copiado após Merge Google Play',
+              hintText: 'Cole aqui o endereço completo da barra do navegador...',
             ),
           ),
           const SizedBox(height: 8),
@@ -220,7 +238,7 @@ class _AccountPageState extends State<AccountPage> {
           OutlinedButton.icon(
             onPressed: _registerLink,
             icon: const Icon(Icons.timer_outlined),
-            label: const Text('Confirmar link e verificar prazo'),
+            label: const Text('Enviar link e iniciar login'),
           ),
           const SizedBox(height: 22),
           Card(
@@ -253,7 +271,7 @@ class _AccountPageState extends State<AccountPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Dois jeitos de enviar o mesmo retorno do site: (1) Compartilhar → UserMods; (2) copiar o link no navegador, voltar aqui e tocar em Colar link copiado. O cronômetro de 1 hora é apenas um lembrete: analisar o parâmetro exp não autentica nem renova a sessão.',
+            'O prazo de 1 hora segue o intervalo de renovação documentado pelo Starlight. O timer é um lembrete e não substitui a validação da sessão pelo runtime.',
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
