@@ -46,10 +46,14 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
+          import base64
+          import io
           from PIL import Image
           from pathlib import Path
 
-          source = Image.open("assets/usermods_icon.png").convert("RGBA")
+          encoded = Path("assets/usermods_icon.png.b64").read_text().strip()
+          source_bytes = base64.b64decode(encoded, validate=True)
+          source = Image.open(io.BytesIO(source_bytes)).convert("RGBA")
           sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
           root = Path("android/app/src/main/res")
           for density, size in sizes.items():
