@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
 import 'supabase_account_panel.dart';
+import 'ai_mod_converter_page.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -316,6 +317,22 @@ class _ModsPageState extends State<ModsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const PageTitle(title: 'Meus Mods', subtitle: 'Gerencie sua biblioteca e seus arquivos importados.'),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AiModConverterPage()),
+              ),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Analisar código com IA'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white38),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(4),
