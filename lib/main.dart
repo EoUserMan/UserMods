@@ -1,3 +1,4 @@
+import 'logs_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
@@ -70,7 +71,7 @@ class _UserModsShellState extends State<UserModsShell> {
       const ProfilesPage(),
       const ModsPage(),
       const OptimizationPage(),
-      HomePage(onOpenMods: () => setState(() => selectedTab = 1)),
+      const LogsPage(),
     ];
 
     return LayoutBuilder(
@@ -92,7 +93,7 @@ class _UserModsShellState extends State<UserModsShell> {
                 NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
                 NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
                 NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
-                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
+                NavigationDestination(icon: Icon(Icons.article_outlined), selectedIcon: Icon(Icons.article), label: 'Logs'),
               ],
             ),
           );
@@ -134,7 +135,7 @@ class _UserModsShellState extends State<UserModsShell> {
                             NavigationRailDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: Text('Perfis')),
                             NavigationRailDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: Text('Mods')),
                             NavigationRailDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: Text('Optimizar')),
-                            NavigationRailDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: Text('Início')),
+                            NavigationRailDestination(icon: Icon(Icons.article_outlined), selectedIcon: Icon(Icons.article), label: Text('Logs')),
                           ],
                         ),
                       ),
