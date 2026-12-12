@@ -30,3 +30,7 @@ create table if not exists public.owner_claims (
 );
 alter table public.owner_claims enable row level security;
 revoke all on public.owner_claims from anon, authenticated;
+
+drop policy if exists "cc requests users read own" on public.cc_requests;
+create policy "cc requests users read own" on public.cc_requests
+for select to authenticated using ((select auth.uid()) = user_id);
