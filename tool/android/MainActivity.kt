@@ -1,4 +1,4 @@
-package com.eouser.usermods.usermods
+package com.eouser.usermods
 
 import android.content.Intent
 import android.content.pm.PackageManager
