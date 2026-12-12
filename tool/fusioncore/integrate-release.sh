@@ -105,16 +105,17 @@ if 'com.google.protobuf' not in s:
 
 if 'kotlin-parcelize' not in s:
     lines = s.splitlines(keepends=True)
+    # Apply parcelize after the Android application plugin. Recent Flutter
+    # templates may use a version-catalog alias for Kotlin, not a literal ID.
     plugin_index = next(
         (i for i, line in enumerate(lines)
-         if 'id("kotlin-android")' in line
-         or "id('kotlin-android')" in line
-         or 'id("org.jetbrains.kotlin.android")' in line
-         or "id('org.jetbrains.kotlin.android')" in line),
+         if 'id("com.android.application")' in line
+         or "id('com.android.application')" in line
+         or "alias(libs.plugins.android.application)" in line),
         None,
     )
     if plugin_index is None:
-        raise SystemExit("Could not find Kotlin Android plugin in generated Gradle file")
+        raise SystemExit("Could not find Android application plugin in generated Gradle file")
     newline = "\n" if lines[plugin_index].endswith("\n") else ""
     lines.insert(plugin_index + 1, '    id("kotlin-parcelize")' + newline)
     s = "".join(lines)
