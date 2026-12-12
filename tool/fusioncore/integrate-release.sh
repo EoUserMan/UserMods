@@ -13,6 +13,7 @@ SRC="$WORK/FusionCore-main/fusionApp/src/main"
 test -f "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
 test -f "$SRC/jni/CMakeLists.txt"
 test -f "$SRC/assets/BepInEx-arm64.zip"
+test -f "$SRC/jniLibs/arm64-v8a/libdobby.so"
 test -f "$SRC/assets/dotnet-arm64.zip"
 test -f "$SRC/assets/il2cpp2mono-arm64.zip"
 
@@ -99,7 +100,7 @@ if 'androidx.appcompat:appcompat' not in s:
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("com.google.protobuf:protobuf-javalite:4.36.1")''', 1)
-if 'externalNativeBuild {' not in s:
+if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     s=s.replace('android {', '''android {
     buildFeatures { prefab = true; buildConfig = true }
     ndkVersion = "27.2.12479018"
