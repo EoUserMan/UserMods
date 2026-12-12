@@ -143,6 +143,17 @@ class HomePage extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
                   ),
                 ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VirtualEnvironmentPage())),
+                  icon: const Icon(Icons.layers_rounded, size: 18),
+                  label: const Text('Abrir ambiente virtual'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                  ),
+                ),
               ],
             ),
           ),
@@ -707,6 +718,16 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           const PageTitle(title: 'Perfil e verificação', subtitle: 'Identidade, selo e solicitações de criador.'),
           const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage())),
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('Conta Among Us / Login Starlight'),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 13)),
+            ),
+          ),
+          const SizedBox(height: 18),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
