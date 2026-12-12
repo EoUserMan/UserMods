@@ -23,6 +23,9 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.pub-cache
+            android/app/.cxx
+            android/app/build
+            build
           key: ${{ runner.os }}-android-deps-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
           restore-keys: |
             ${{ runner.os }}-android-deps-
