@@ -1,0 +1,27 @@
+name: Validate ILSpy worker
+
+on:
+  pull_request:
+    paths:
+      - "worker/Decompiler/**"
+      - ".github/workflows/worker-decompiler.yml"
+  push:
+    branches:
+      - main
+      - feature/openai-app-integration
+    paths:
+      - "worker/Decompiler/**"
+      - ".github/workflows/worker-decompiler.yml"
+
+jobs:
+  build-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore worker/Decompiler/Decompiler.csproj
+      - name: Build
+        run: dotnet build worker/Decompiler/Decompiler.csproj --configuration Release --no-restore
