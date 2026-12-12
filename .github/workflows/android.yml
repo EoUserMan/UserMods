@@ -25,6 +25,21 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
+      - name: Add Android internet permission
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />\\n'
+          if 'android.permission.INTERNET' not in s:
+              s = s.replace('<manifest', '<manifest', 1)
+              pos = s.find('>') + 1
+              s = s[:pos] + '\\n' + permission + s[pos:]
+          p.write_text(s)
+          PY
+
       - name: Apply UserMods launcher icon
         shell: bash
         run: |
