@@ -18,7 +18,7 @@ class VirtualEnvironmentPage extends StatefulWidget {
 }
 
 class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
-  static const _gameChannel = MethodChannel('com.eouser.usermods/among');
+  static const _gameChannel = MethodChannel('com.eouser.usermods/amongus');
   bool _starting = false;
   bool? _installed;
   String _status = 'Pronto para verificar e iniciar o Among Us.';
