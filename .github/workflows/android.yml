@@ -25,6 +25,13 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
+      - name: Integrate FusionCore Android runtime and native libraries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x tool/fusioncore/integrate-release.sh
+          tool/fusioncore/integrate-release.sh
+
       - name: Integrate FusionCore release dependencies
         shell: bash
         env:
