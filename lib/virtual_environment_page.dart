@@ -43,74 +43,13 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
   }
 
   Future<void> _startGame() async {
-    if (_starting) return;
-
-    if (!Platform.isAndroid) {
-      setState(() {
-        _error = 'O teste de inicialização está disponível somente no Android.';
-        _status = 'Plataforma não compatível.';
-      });
-      return;
-    }
-
+    if (!mounted) return;
     setState(() {
-      _starting = true;
-      _error = null;
+      _starting = false;
+      _error = 'A virtualização ainda não está integrada. O UserMods não deve abrir a instalação original como se fosse uma cópia modificada.';
+      _status = 'Ambiente virtual aguardando implementação do runtime Android.';
       _installed = null;
-      _status = 'Verificando se o Among Us está instalado...';
     });
-
-    try {
-      final info = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
-      final installed = info?['installed'] == true;
-      if (!mounted) return;
-
-      setState(() => _installed = installed);
-
-      if (!installed) {
-        setState(() {
-          _status = 'Among Us não encontrado neste aparelho.';
-          _error = 'Instale o Among Us pela loja oficial e tente novamente.';
-        });
-        return;
-      }
-
-      final version = info?['versionName']?.toString();
-      setState(() {
-        _status = version == null || version.isEmpty
-            ? 'Among Us encontrado. Solicitando abertura...'
-            : 'Among Us $version encontrado. Solicitando abertura...';
-      });
-
-      final launched = await _gameChannel.invokeMethod<bool>('launch');
-      if (!mounted) return;
-
-      if (launched == true) {
-        setState(() {
-          _status = 'Comando de abertura enviado ao Android.';
-          _error = null;
-        });
-      } else {
-        setState(() {
-          _status = 'O Android não encontrou uma tela inicial para o Among Us.';
-          _error = 'Não foi possível abrir o jogo. Verifique se a instalação está completa.';
-        });
-      }
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _status = 'O Android retornou uma falha ao iniciar o jogo.';
-        _error = '${e.code}: ${e.message ?? 'Sem detalhes adicionais.'}';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _status = 'Não foi possível concluir o teste de inicialização.';
-        _error = e.toString();
-      });
-    } finally {
-      if (mounted) setState(() => _starting = false);
-    }
   }
 
   @override
@@ -268,7 +207,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                           : Icons.play_arrow_rounded),
                       label: Text(_starting
                           ? 'Verificando...'
-                          : 'Testar abertura do Among Us'),
+                          : 'Ambiente virtual ainda não disponível'),
                       style: FilledButton.styleFrom(
                         backgroundColor: white,
                         foregroundColor: Colors.black,
@@ -277,7 +216,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Este teste abre o jogo original. Os mods ainda não são carregados nesta etapa.',
+                      'O jogo original não será iniciado por este botão. O próximo passo é integrar o runtime que cria a instalação isolada e carrega os mods.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white38, fontSize: 9),
                     ),
