@@ -7,9 +7,8 @@ ASSET="FusionCore-main.zip"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-URL="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
-curl --fail --location --retry 3 "$URL" -o "$WORK/fusioncore.zip"
-unzip -q "$WORK/fusioncore.zip" -d "$WORK"
+gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$WORK"
+unzip -q "$WORK/$ASSET" -d "$WORK"
 SRC="$WORK/FusionCore-main/fusionApp/src/main"
 test -f "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
 test -f "$SRC/jni/CMakeLists.txt"
@@ -19,10 +18,10 @@ test -f "$SRC/assets/il2cpp2mono-arm64.zip"
 
 APP="android/app"
 MAIN="$APP/src/main"
-mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets/fusioncore" "$MAIN/jniLibs/arm64-v8a" "$MAIN/proto"
+mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64-v8a" "$MAIN/proto"
 
 cp -R "$SRC/java/dev/allofus/fusioncore/." "$MAIN/java/dev/allofus/fusioncore/"
-cp "$SRC/assets/"*.zip "$MAIN/assets/fusioncore/"
+cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
 cp "$SRC/proto/"*.proto "$MAIN/proto/"
 
