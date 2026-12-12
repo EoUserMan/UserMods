@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 34 * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 100 * 1024 * 1024);
 var app = builder.Build();
 
 const long MaxDllBytes = 32L * 1024 * 1024;
