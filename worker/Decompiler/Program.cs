@@ -227,7 +227,7 @@ static void ExtractSafeZip(string zipPath, string destination, string extension,
     foreach (var entry in archive.Entries)
     {
         if (string.IsNullOrEmpty(entry.Name)) continue;
-        var normalized = entry.FullName.Replace('\\\\', '/');
+        var normalized = entry.FullName.Replace((char)92, '/');
         if (normalized.StartsWith('/') || normalized.Split('/').Any(part => part == ".."))
             throw new InvalidDataException("Archive contains an unsafe path.");
         if (!normalized.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) continue;
