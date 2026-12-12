@@ -4,12 +4,19 @@ set -euo pipefail
 REPO="EoUserMan/UserMods"
 TAG="fusioncore-v1"
 ASSET="FusionCore-main.zip"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-
-gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$WORK"
-unzip -q "$WORK/$ASSET" -d "$WORK"
-SRC="$WORK/FusionCore-main/fusionApp/src/main"
+CACHE_ROOT="tool/fusioncore/.cache"
+ZIP="$CACHE_ROOT/$ASSET"
+EXTRACTED="$CACHE_ROOT/extracted"
+mkdir -p "$CACHE_ROOT"
+if [ ! -s "$ZIP" ]; then
+  gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$CACHE_ROOT"
+fi
+if [ ! -f "$EXTRACTED/FusionCore-main/fusionApp/src/main/java/dev/allofus/fusioncore/BootstrapActivity.java" ]; then
+  rm -rf "$EXTRACTED"
+  mkdir -p "$EXTRACTED"
+  unzip -q "$ZIP" -d "$EXTRACTED"
+fi
+SRC="$EXTRACTED/FusionCore-main/fusionApp/src/main"
 test -f "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
 test -f "$SRC/jni/CMakeLists.txt"
 test -f "$SRC/assets/BepInEx-arm64.zip"
@@ -91,7 +98,12 @@ import sys
 from pathlib import Path
 p=Path(sys.argv[1]); s=p.read_text()
 if 'com.google.protobuf' not in s:
-    s=s.replace('plugins {', 'plugins {\n    id("com.google.protobuf") version "0.9.4"\n    id("kotlin-parcelize")', 1)
+    s=s.replace('plugins {', 'plugins {\n    id("com.google.protobuf") version "0.9.4"', 1)
+if 'kotlin-parcelize' not in s:
+    marker = '    id("kotlin-android")'
+    if marker not in s:
+        raise SystemExit("Could not find kotlin-android plugin to place kotlin-parcelize after it")
+    s=s.replace(marker, marker + '\\n    id("kotlin-parcelize")', 1)
 if 'androidx.appcompat:appcompat' not in s:
     s=s.replace('dependencies {', '''dependencies {
     implementation("androidx.core:core:1.19.0")
