@@ -237,14 +237,13 @@ class _ModsPageState extends State<ModsPage> {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['dll'],
-        allowMultiple: true,
       );
       if (result.isEmpty) return;
       final support = await getApplicationSupportDirectory();
       final folder = Directory('${support.path}/eouserloader/imported-mods');
       await folder.create(recursive: true);
       var added = 0;
-      for (final picked in result.files) {
+      for (final picked in result) {
         final sourcePath = picked.path;
         if (sourcePath == null || sourcePath.isEmpty) continue;
         final original = File(sourcePath);
