@@ -52,13 +52,12 @@ require_file "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
 require_file "$SRC/jni/CMakeLists.txt"
 require_file "$SRC/assets/BepInEx-arm64.zip"
 require_file "$SRC/jniLibs/arm64-v8a/libdobby.so"
-require_file "tool/fusioncore/.cache/armeabi-v7a/libdobby.so"
 require_file "$SRC/assets/dotnet-arm64.zip"
 require_file "$SRC/assets/il2cpp2mono-arm64.zip"
 
 APP="android/app"
 MAIN="$APP/src/main"
-mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64-v8a" "$MAIN/jniLibs/armeabi-v7a" "$MAIN/proto"
+mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64-v8a" "$MAIN/proto"
 
 cp -R "$SRC/java/dev/allofus/fusioncore/." "$MAIN/java/dev/allofus/fusioncore/"
 
@@ -85,11 +84,6 @@ PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
-# The upstream archive currently ships no ARM32 directory; create it before
-# copying the ARM32 Dobby library so FusionCore's CMake imported target exists.
-mkdir -p "$SRC/jniLibs/armeabi-v7a"
-cp "tool/fusioncore/.cache/armeabi-v7a/libdobby.so" "$SRC/jniLibs/armeabi-v7a/libdobby.so"
-cp "tool/fusioncore/.cache/armeabi-v7a/libdobby.so" "$MAIN/jniLibs/armeabi-v7a/libdobby.so"
 cp "$SRC/proto/"*.proto "$MAIN/proto/"
 
 # Keep FusionCore's native build isolated from Flutter's generated native code.
@@ -225,7 +219,7 @@ if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     buildFeatures { prefab = true; buildConfig = true }
     ndkVersion = "27.2.12479018"
     defaultConfig {
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++20") }
         }

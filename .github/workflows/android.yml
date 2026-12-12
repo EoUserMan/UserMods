@@ -23,20 +23,15 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.pub-cache
-            android/app/.cxx
-            android/app/build
-            build
-          key: ${{ runner.os }}-android-deps-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-android-deps-
+          key: ${{ runner.os }}-android-deps-v2-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
 
       - name: Cache FusionCore release archive
         uses: actions/cache@v4
         with:
-          path: tool/fusioncore/.cache
-          key: ${{ runner.os }}-fusioncore-v3-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
-          restore-keys: |
-            ${{ runner.os }}-fusioncore-v3-
+          path: |
+            tool/fusioncore/.cache/FusionCore-main.zip
+            tool/fusioncore/.cache/extracted
+          key: ${{ runner.os }}-fusioncore-arm64-v1-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -57,7 +52,7 @@ jobs:
             grep -qxF "$setting" "$props" || echo "$setting" >> "$props"
           done
 
-      - name: Build Dobby for ARM32
+      - name: Install FusionCore Android build tools
         shell: bash
         run: |
           set -euo pipefail
@@ -66,82 +61,21 @@ jobs:
             echo "::error::Android SDK root was not provided by the runner."
             exit 1
           fi
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$SDKMANAGER" ]]; then
             echo "::error::sdkmanager was not found at $SDKMANAGER."
             exit 1
           fi
-
           NDK="$SDK_ROOT/ndk/27.2.12479018"
           CMAKE="$SDK_ROOT/cmake/3.22.1"
           if [[ ! -d "$NDK" || ! -d "$CMAKE" ]]; then
-            # sdkmanager closes stdin after accepting all licenses. Disable
-            # pipefail only for this pipeline so 'yes' SIGPIPE is not treated
-            # as a failed Android SDK installation.
             set +o pipefail
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
             set -o pipefail
             "$SDKMANAGER" --sdk_root="$SDK_ROOT" "ndk;27.2.12479018" "cmake;3.22.1"
           fi
-          if [[ ! -f "$NDK/build/cmake/android.toolchain.cmake" || ! -x "$CMAKE/bin/cmake" ]]; then
-            echo "::error::NDK 27.2.12479018 or CMake 3.22.1 is incomplete."
-            exit 1
-          fi
-
-          DOBBY_DIR="tool/fusioncore/.cache/Dobby"
-          DOBBY_REPO="https://github.com/SoyBeanMilkx/Dobby-Android.git"
-          DOBBY_REV="8faf3b545ad7decb0b6c8fabe0aed29c096d91a4"
-          mkdir -p tool/fusioncore/.cache
-
-          # Discard a cache created from the incomplete upstream snapshot.
-          # The pinned Android fork contains the ARM code-buffer and CPU headers
-          # referenced by its CMake sources.
-          if [[ -d "$DOBBY_DIR/.git" ]]; then
-            CURRENT_REMOTE="$(git -C "$DOBBY_DIR" remote get-url origin 2>/dev/null || true)"
-            if [[ "$CURRENT_REMOTE" != "$DOBBY_REPO" ]]; then
-              rm -rf "$DOBBY_DIR"
-            fi
-          else
-            rm -rf "$DOBBY_DIR"
-          fi
-          if [[ ! -d "$DOBBY_DIR/.git" ]]; then
-            git clone "$DOBBY_REPO" "$DOBBY_DIR" --no-checkout
-          fi
-          if ! git -C "$DOBBY_DIR" cat-file -e "$DOBBY_REV^{commit}" 2>/dev/null; then
-            git -C "$DOBBY_DIR" fetch --depth=1 origin "$DOBBY_REV"
-          fi
-          git -C "$DOBBY_DIR" checkout --detach "$DOBBY_REV"
-
-          # Fail early if a source archive is incomplete instead of spending
-          # minutes in CMake only to report cascading missing type errors.
-          for required in \
-            source/core/arch/Cpu.h \
-            source/core/arch/CpuFeature.h \
-            source/core/arch/CpuRegister.h \
-            source/MemoryAllocator/CodeBuffer/code_buffer_arm.h; do
-            if [[ ! -s "$DOBBY_DIR/$required" ]]; then
-              echo "::error::Pinned Dobby source is missing $required"
-              exit 1
-            fi
-          done
-
-          cmake -S "$DOBBY_DIR" -B "$DOBBY_DIR/build-arm32" \
-            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-19 \
-            -DCMAKE_BUILD_TYPE=Release -DDOBBY_DEBUG=OFF \
-            -DPlugin.SymbolResolver=OFF -DDOBBY_BUILD_EXAMPLE=OFF -DDOBBY_BUILD_TEST=OFF
-          cmake --build "$DOBBY_DIR/build-arm32" --target dobby --parallel 2
-
-          DOBBY_LIBRARY="$(find "$DOBBY_DIR/build-arm32" -type f -name libdobby.so -print -quit)"
-          if [[ -z "$DOBBY_LIBRARY" || ! -s "$DOBBY_LIBRARY" ]]; then
-            echo "::error::Dobby ARM32 build completed without producing libdobby.so."
-            find "$DOBBY_DIR/build-arm32" -maxdepth 4 -type f | sort | head -80
-            exit 1
-          fi
-          mkdir -p tool/fusioncore/.cache/armeabi-v7a
-          cp "$DOBBY_LIBRARY" tool/fusioncore/.cache/armeabi-v7a/libdobby.so
-          file tool/fusioncore/.cache/armeabi-v7a/libdobby.so
+          test -f "$NDK/build/cmake/android.toolchain.cmake"
+          test -x "$CMAKE/bin/cmake"
 
       - name: Integrate FusionCore release dependencies
         shell: bash
