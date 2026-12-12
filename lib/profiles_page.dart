@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'virtual_environment_page.dart';
 
 class ProfilesPage extends StatefulWidget {
   const ProfilesPage({super.key});
@@ -84,6 +85,54 @@ class _ProfilesPageState extends State<ProfilesPage> {
     await _save();
   }
 
+  void _openProfile(Map<String, dynamic> profile) {
+    final name = profile['name'] as String? ?? 'Perfil';
+    final mods = <String>[
+      if (profile['onePlayer'] == true) 'OnePlayer',
+      if (profile['color'] == true) 'Color',
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF111111),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(Icons.folder_special, color: Colors.white, size: 25),
+              const SizedBox(width: 10),
+              Expanded(child: Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
+            ]),
+            const SizedBox(height: 8),
+            const Text('Mods selecionados neste perfil', style: TextStyle(color: Colors.white60, fontSize: 12)),
+            const SizedBox(height: 10),
+            if (mods.isEmpty)
+              const Text('Nenhum mod selecionado.', style: TextStyle(color: Colors.white70))
+            else
+              Wrap(spacing: 8, children: mods.map((m) => Chip(label: Text(m), backgroundColor: const Color(0xFF252525))).toList()),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => VirtualEnvironmentPage(profileName: name, selectedMods: mods),
+                ));
+              },
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Iniciar'),
+              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+            ),
+            const SizedBox(height: 8),
+            const Text('A inicialização real com DLLs ainda depende da integração do runtime Android.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _delete(int index) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Excluir perfil?'),
@@ -113,18 +162,36 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ...List.generate(_profiles.length, (i) {
           final p = _profiles[i];
           final iconIndex = (p['icon'] as int? ?? 0).clamp(0, _icons.length - 1);
-          return Card(color: const Color(0xFF151515), child: ListTile(
-            leading: CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: const Color(0xFFFFFFFF))),
-            title: Text(p['name'] as String? ?? 'Perfil'),
-            subtitle: Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}'),
-            trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); }, itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Editar')),
-              PopupMenuItem(value: 'delete', child: Text('Excluir')),
-            ]),
-          ));
+          return Card(
+            color: const Color(0xFF151515),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _openProfile(p),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                child: Row(children: [
+                  CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: Colors.white)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p['name'] as String? ?? 'Perfil', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                  ])),
+                  PopupMenuButton<String>(
+                    onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Editar')),
+                      PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                    ],
+                  ),
+                  const Icon(Icons.chevron_right, color: Colors.white54),
+                ]),
+              ),
+            ),
+          );
         }),
       const SizedBox(height: 12),
-      const Text('Os perfis são salvos localmente. A ativação efetiva das DLLs depende da integração BepInEx Android, ainda em desenvolvimento.', style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+      const Text('Toque em um perfil para conferir os mods e iniciar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
     ])),
   );
 }
