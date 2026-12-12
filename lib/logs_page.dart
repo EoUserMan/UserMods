@@ -166,8 +166,9 @@ class _LogsPageState extends State<LogsPage> {
         const SizedBox(width: 8),
         Expanded(child: Text(_selectedPath?.split(Platform.pathSeparator).last ?? 'Visualizador de logs', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11))),
         IconButton(visualDensity: VisualDensity.compact, onPressed: _selectedPath == null ? null : () {
-          final file = _files.where((f) => f.path == _selectedPath).firstOrNull;
-          if (file != null) _openFile(file);
+          for (final file in _files) {
+            if (file.path == _selectedPath) { _openFile(file); break; }
+          }
         }, icon: const Icon(Icons.refresh, size: 16)),
       ])),
       const Divider(height: 1, color: Colors.white12),
