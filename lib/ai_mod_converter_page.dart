@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dll_inspector.dart';
 
 class AiModConverterPage extends StatefulWidget {
   const AiModConverterPage({super.key});
@@ -16,6 +18,9 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
   String? _analysis;
   String? _error;
   String? _model;
+  DllInspection? _dllInspection;
+  String? _dllImportError;
+  bool _dllPicking = false;
 
   @override
   void dispose() {
@@ -23,6 +28,40 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
     _sourceController.dispose();
     _dependenciesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndInspectDll() async {
+    if (_dllPicking) return;
+    setState(() {
+      _dllPicking = true;
+      _dllImportError = null;
+      _dllInspection = null;
+    });
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['dll'],
+        withData: true,
+      );
+      if (result.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        throw Exception('Não foi possível ler os bytes da DLL selecionada.');
+      }
+      if (bytes.length > 32 * 1024 * 1024) {
+        throw Exception('A DLL excede o limite local de 32 MB.');
+      }
+      final inspection = DllInspection.inspect(file.name, bytes);
+      if (!mounted) return;
+      setState(() => _dllInspection = inspection);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _dllImportError =
+          error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _dllPicking = false);
+    }
   }
 
   Future<void> _analyze() async {
@@ -146,6 +185,32 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
                 child: Text('Faça login no UserMods pelo Perfil para enviar uma análise.',
                     style: TextStyle(color: Colors.amberAccent, fontSize: 12)),
               ),
+            OutlinedButton.icon(
+              onPressed: _dllPicking ? null : _pickAndInspectDll,
+              icon: _dllPicking
+                  ? const SizedBox(width: 17, height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.file_open_outlined),
+              label: Text(_dllPicking ? 'Lendo DLL...' : 'Importar e inspecionar DLL'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white38),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+            if (_dllImportError != null) ...[
+              const SizedBox(height: 10),
+              _resultCard(
+                title: 'Falha na inspeção',
+                child: Text(_dllImportError!,
+                    style: const TextStyle(color: Colors.redAccent)),
+              ),
+            ],
+            if (_dllInspection != null) ...[
+              const SizedBox(height: 10),
+              _dllInspectionCard(_dllInspection!),
+            ],
+            const SizedBox(height: 14),
             _field(_nameController, 'Nome do mod', 'Ex.: ComandoColor'),
             const SizedBox(height: 12),
             _field(
@@ -203,6 +268,50 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       ),
     );
   }
+
+  Widget _dllInspectionCard(DllInspection info) {
+    String sizeLabel;
+    if (info.fileSize >= 1024 * 1024) {
+      sizeLabel = '${(info.fileSize / (1024 * 1024)).toStringAsFixed(2)} MB';
+    } else {
+      sizeLabel = '${(info.fileSize / 1024).toStringAsFixed(1)} KB';
+    }
+    return _resultCard(
+      title: info.isValidPe ? 'DLL inspecionada' : 'Arquivo inválido',
+      subtitle: info.fileName,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _inspectionLine('Tamanho', sizeLabel),
+          _inspectionLine('Arquitetura', info.machineLabel),
+          _inspectionLine('Assembly .NET', info.isManaged ? 'Detectado' : 'Não detectado'),
+          if (info.isIlOnly != null)
+            _inspectionLine('Código IL-only', info.isIlOnly! ? 'Sim' : 'Não / misto'),
+          if (info.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(info.error!,
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+            ),
+          const SizedBox(height: 9),
+          const Text(
+            'Inspeção local dos cabeçalhos PE/CLR. Isso não descompila, converte nem executa a DLL.',
+            style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _inspectionLine(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(children: [
+      Expanded(child: Text(label,
+          style: const TextStyle(color: Colors.white60, fontSize: 11))),
+      Text(value, style: const TextStyle(color: Colors.white, fontSize: 11,
+          fontWeight: FontWeight.w700)),
+    ]),
+  );
 
   Widget _field(
     TextEditingController controller,
