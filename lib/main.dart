@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
 import 'logs_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
@@ -60,6 +62,40 @@ class UserModsShell extends StatefulWidget {
 class _UserModsShellState extends State<UserModsShell> {
   int selectedTab = 0;
   final List<String> importedFiles = [];
+  static const MethodChannel _shareMethods = MethodChannel('com.eouser.usermods/share');
+  static const EventChannel _shareEvents = EventChannel('com.eouser.usermods/share/events');
+  StreamSubscription<dynamic>? _shareSubscription;
+  bool _openingSharedAccount = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shareSubscription = _shareEvents.receiveBroadcastStream().listen((dynamic value) {
+      if (value is String && value.trim().isNotEmpty) _openStarlightAccount();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final shared = await _shareMethods.invokeMethod<String>('getSharedText');
+        if (shared != null && shared.trim().isNotEmpty) _openStarlightAccount();
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _openStarlightAccount() async {
+    if (!mounted || _openingSharedAccount) return;
+    _openingSharedAccount = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage()));
+    } finally {
+      _openingSharedAccount = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _shareSubscription?.cancel();
+    super.dispose();
+  }
 
   void addImportedFile(String name) {
     setState(() => importedFiles.insert(0, name));
