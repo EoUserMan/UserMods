@@ -97,6 +97,28 @@ for folder in source.iterdir():
                     shutil.copy2(item, dest_file)
 PY
 
+# Provide default-locale fallbacks for FusionCore strings that exist only in
+# translated resource folders. Android lint treats orphan translations as fatal.
+python3 - "$MAIN/res/values/strings.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+from pathlib import Path
+p = Path(sys.argv[1])
+p.parent.mkdir(parents=True, exist_ok=True)
+if p.exists():
+    tree = ET.parse(p); root = tree.getroot()
+else:
+    root = ET.Element("resources"); tree = ET.ElementTree(root)
+known = {e.attrib.get("name") for e in root if e.tag == "string"}
+fallbacks = {
+    "bootstrap_mono_file_picker_error": "Unable to open the managed DLL ZIP file picker.",
+    "bootstrap_mono_missing_dlls": "No managed DLL ZIP file was provided for Il2Cpp2Mono.",
+}
+for name, value in fallbacks.items():
+    if name not in known:
+        ET.SubElement(root, "string", {"name": name}).text = value
+tree.write(p, encoding="utf-8", xml_declaration=True)
+PY
+
 # Merge only the FusionCore activities; UserMods remains the launcher application.
 python3 - "$MAIN/AndroidManifest.xml" <<'PY'
 import sys
