@@ -39,7 +39,8 @@ class MainActivity : FlutterActivity() {
         require(expiry * 1000L > System.currentTimeMillis()) { "Token expirado." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, starlightKey())
-        val payload = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val record = org.json.JSONObject().put("token", token).put("expiry", expiry).toString()
+        val payload = cipher.iv + cipher.doFinal(record.toByteArray(Charsets.UTF_8))
         val temp = File(starlightFile.parentFile, starlightFile.name + ".tmp")
         temp.writeBytes(payload)
         if (!temp.renameTo(starlightFile)) { temp.delete(); throw IllegalStateException("Não foi possível salvar o login.") }
@@ -51,8 +52,11 @@ class MainActivity : FlutterActivity() {
         require(payload.size > 12) { "Armazenamento do login inválido." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, starlightKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
-        val token = cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8)
+        val record = org.json.JSONObject(cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8))
+        val expiry = record.optLong("expiry", 0L)
+        val token = record.optString("token", "")
         starlightFile.delete()
+        if (token.isEmpty() || expiry * 1000L <= System.currentTimeMillis()) return null
         return token
     }
     private val amongUsPackage = "com.innersloth.spacemafia"
