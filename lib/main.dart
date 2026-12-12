@@ -308,6 +308,7 @@ class _ModsPageState extends State<ModsPage> {
   bool _picking = false;
   bool _loading = true;
   List<Map<String, dynamic>> _imported = [];
+  final Map<String, bool> _builtInSelected = {'OnePlayer': false, 'Color': false};
 
   @override
   void initState() {
@@ -318,6 +319,8 @@ class _ModsPageState extends State<ModsPage> {
   Future<void> _loadImported() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
+    _builtInSelected['OnePlayer'] = prefs.getBool('usermods_builtin_oneplayer') ?? false;
+    _builtInSelected['Color'] = prefs.getBool('usermods_builtin_color') ?? false;
     final items = <Map<String, dynamic>>[];
     if (raw != null) {
       try {
@@ -446,20 +449,20 @@ class _ModsPageState extends State<ModsPage> {
           ),
           const SizedBox(height: 20),
           if (_section == 0) ...[
-            const ModTile(
+            _builtInModTile(
               name: 'OnePlayer',
               description: 'Mod para partidas com um jogador.',
+              detail: 'O OnePlayer altera o fluxo de início de partida para permitir uma experiência de um jogador. A execução depende da versão do Among Us e do carregador IL2CPP.',
               icon: Icons.person_rounded,
               color: cyan,
-              status: 'Biblioteca inicial',
             ),
             const SizedBox(height: 12),
-            const ModTile(
+            _builtInModTile(
               name: 'Color',
               description: 'Personalização de cores no jogo.',
+              detail: 'O ComandoColor adiciona recursos de personalização de cores. A execução depende das classes e APIs presentes na versão instalada do Among Us.',
               icon: Icons.palette_rounded,
               color: violet,
-              status: 'Biblioteca inicial',
             ),
             const SizedBox(height: 20),
             const InfoNote(
@@ -535,6 +538,112 @@ class _ModsPageState extends State<ModsPage> {
               }),
           ],
         ],
+      ),
+    );
+  }
+
+  Future<void> _setBuiltInSelected(String name, bool value) async {
+    setState(() => _builtInSelected[name] = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(
+      name == 'OnePlayer' ? 'usermods_builtin_oneplayer' : 'usermods_builtin_color',
+      value,
+    );
+  }
+
+  Widget _builtInModTile({
+    required String name,
+    required String description,
+    required String detail,
+    required IconData icon,
+    required Color color,
+  }) {
+    final selected = _builtInSelected[name] ?? false;
+    return Material(
+      color: panel,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: const Color(0xFF151515),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42, height: 4,
+                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(children: [
+                    Icon(icon, color: color, size: 30),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
+                    Icon(selected ? Icons.bookmark_added : Icons.bookmark_add_outlined, color: selected ? color : Colors.white54),
+                  ]),
+                  const SizedBox(height: 10),
+                  Text(description, style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 12),
+                  Text(detail, style: const TextStyle(color: Colors.white60, height: 1.45, fontSize: 12)),
+                  const SizedBox(height: 18),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: selected,
+                    activeColor: color,
+                    title: const Text('Incluir na seleção do perfil'),
+                    subtitle: const Text('Guarda sua escolha. A execução real será liberada quando o FusionCore estiver integrado.'),
+                    onChanged: (value) {
+                      _setBuiltInSelected(name, value);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const InfoNote(
+                    icon: Icons.info_outline_rounded,
+                    text: 'Selecionar não significa que o mod já está rodando. O carregamento depende do ambiente virtual e da compatibilidade da DLL.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? color.withValues(alpha: .55) : Colors.white.withValues(alpha: .07)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 48, height: 48,
+              decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(15)),
+              child: Icon(icon, color: color, size: 25),
+            ),
+            const SizedBox(width: 13),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const SizedBox(height: 3),
+                Text(description, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                const SizedBox(height: 6),
+                Text(selected ? 'Pré-selecionado • runtime pendente' : 'Toque para ver detalhes',
+                  style: TextStyle(color: selected ? color : Colors.white54, fontSize: 9, fontWeight: FontWeight.w700)),
+              ],
+            )),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+          ]),
+        ),
       ),
     );
   }
