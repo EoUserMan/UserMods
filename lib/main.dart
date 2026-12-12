@@ -667,6 +667,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _channel = TextEditingController();
   final _channelUrl = TextEditingController();
   final _reason = TextEditingController();
+  final _subscribers = TextEditingController();
   String _platform = 'YouTube';
   bool _sent = false;
 
@@ -676,11 +677,17 @@ class _ProfilePageState extends State<ProfilePage> {
     _channel.dispose();
     _channelUrl.dispose();
     _reason.dispose();
+    _subscribers.dispose();
     super.dispose();
   }
 
   void _submitRequest() {
     if (!_formKey.currentState!.validate()) return;
+    final subscriberCount = int.tryParse(_subscribers.text.trim()) ?? 0;
+    if (subscriberCount < 1000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A tag CC exige pelo menos 1.000 inscritos no YouTube.')));
+      return;
+    }
     setState(() => _sent = true);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Formulário validado. O envio ao painel será conectado em uma atualização futura.')),
@@ -736,9 +743,11 @@ class _ProfilePageState extends State<ProfilePage> {
             DropdownButtonFormField<String>(
               value: _platform,
               decoration: _fieldDecoration('Plataforma', Icons.video_library_outlined),
-              items: const ['YouTube', 'TikTok', 'Twitch', 'Outra'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+              items: const ['YouTube'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
               onChanged: (value) => setState(() => _platform = value ?? 'YouTube'),
             ),
+            const SizedBox(height: 11),
+            _profileField(controller: _subscribers, label: 'Inscritos no YouTube', hint: 'Mínimo: 1000', icon: Icons.people_alt_outlined, keyboardType: TextInputType.number),
             const SizedBox(height: 11),
             _profileField(controller: _channelUrl, label: 'Link do canal', hint: 'https://...', icon: Icons.link_rounded, keyboardType: TextInputType.url),
             const SizedBox(height: 11),
