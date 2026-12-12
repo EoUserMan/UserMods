@@ -46,6 +46,7 @@ jobs:
           XML
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "$res/mipmap-$density"
+            rm -f "$res/mipmap-$density/ic_launcher.png" "$res/mipmap-$density/ic_launcher_round.png"
             cat > "$res/mipmap-$density/ic_launcher.xml" <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="48dp" android:height="48dp"
