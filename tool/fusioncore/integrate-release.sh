@@ -96,58 +96,29 @@ PY
 python3 - "$APP/build.gradle.kts" <<'PY'
 import sys
 from pathlib import Path
-p=Path(sys.argv[1]); s=p.read_text()
-if 'com.google.protobuf' not in s:
-    s=s.replace('plugins {', 'plugins {\n    id("com.google.protobuf") version "0.9.4"', 1)
-if 'kotlin-parcelize' not in s:
-    # Flutter templates use either the legacy kotlin-android ID or the
-    # fully-qualified Kotlin Android plugin ID, depending on Flutter version.
-    import re
-    marker = re.search(r'^\\s*id\\(["\\'](?:kotlin-android|org\\.jetbrains\\.kotlin\\.android)["\\']\\).*
-if 'androidx.appcompat:appcompat' not in s:
-    s=s.replace('dependencies {', '''dependencies {
-    implementation("androidx.core:core:1.19.0")
-    implementation("androidx.annotation:annotation:1.10.0")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("com.google.protobuf:protobuf-javalite:4.36.1")''', 1)
-if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
-    s=s.replace('android {', '''android {
-    buildFeatures { prefab = true; buildConfig = true }
-    ndkVersion = "27.2.12479018"
-    defaultConfig {
-        ndk { abiFilters += listOf("arm64-v8a") }
-        externalNativeBuild {
-            cmake { cppFlags += listOf("-std=c++20") }
-        }
-    }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/fusioncore-jni/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }''', 1)
-if 'protobuf {' not in s:
-    s += '''
-\nprotobuf {
-    protoc { artifact = "com.google.protobuf:protoc:4.35.1" }
-    generateProtoTasks {
-        all().forEach { task ->
-            task.builtins { create("java") { option("lite") } }
-        }
-    }
-}
-'''
-p.write_text(s)
-PY
 
-echo "FusionCore source, ARM64 runtimes, native code and Android metadata staged."
-, s, re.M)
-    if not marker:
-        raise SystemExit("Could not find Kotlin Android plugin (kotlin-android or org.jetbrains.kotlin.android)")
-    line = marker.group(0)
-    s=s[:marker.end()] + '\n    id("kotlin-parcelize")' + s[marker.end():]
+p = Path(sys.argv[1])
+s = p.read_text()
+
+if 'com.google.protobuf' not in s:
+    s = s.replace('plugins {', 'plugins {\n    id("com.google.protobuf") version "0.9.4"', 1)
+
+if 'kotlin-parcelize' not in s:
+    lines = s.splitlines(keepends=True)
+    plugin_index = next(
+        (i for i, line in enumerate(lines)
+         if 'id("kotlin-android")' in line
+         or "id('kotlin-android')" in line
+         or 'id("org.jetbrains.kotlin.android")' in line
+         or "id('org.jetbrains.kotlin.android')" in line),
+        None,
+    )
+    if plugin_index is None:
+        raise SystemExit("Could not find Kotlin Android plugin in generated Gradle file")
+    newline = "\n" if lines[plugin_index].endswith("\n") else ""
+    lines.insert(plugin_index + 1, '    id("kotlin-parcelize")' + newline)
+    s = "".join(lines)
+
 if 'androidx.appcompat:appcompat' not in s:
     s=s.replace('dependencies {', '''dependencies {
     implementation("androidx.core:core:1.19.0")
