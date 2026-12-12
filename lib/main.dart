@@ -348,40 +348,78 @@ class _ModsPageState extends State<ModsPage> {
     if (_picking) return;
     setState(() => _picking = true);
     try {
+      // Alguns provedores Android não retornam DLLs quando FileType.custom
+      // recebe uma extensão minúscula. Abrimos o seletor geral e filtramos
+      // a extensão sem diferenciar maiúsculas/minúsculas.
       final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['dll'],
+        type: FileType.any,
+        allowMultiple: true,
+        withData: true,
       );
       if (result.isEmpty) return;
+
+      final selected = result.where(
+        (file) => file.name.toLowerCase().trim().endsWith('.dll'),
+      ).toList();
+      final rejected = result.length - selected.length;
+      if (selected.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Nenhuma DLL selecionada. Selecione um arquivo com extensão .dll.')),
+          );
+        }
+        return;
+      }
+
       final support = await getApplicationSupportDirectory();
       final folder = Directory('${support.path}/eouserloader/imported-mods');
       await folder.create(recursive: true);
       var added = 0;
-      for (final picked in result) {
-        final bytes = await picked.readAsBytes();
-        if (bytes.isEmpty) continue;
-        final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-        var target = File('${folder.path}/$safeName');
-        if (await target.exists()) {
-          final dot = safeName.lastIndexOf('.');
-          final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
-          final ext = dot > 0 ? safeName.substring(dot) : '.dll';
-          target = File('${folder.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$ext');
+      final failures = <String>[];
+
+      for (final picked in selected) {
+        try {
+          final bytes = picked.bytes ?? await picked.readAsBytes();
+          if (bytes.isEmpty) {
+            failures.add('${picked.name}: arquivo vazio ou inacessível');
+            continue;
+          }
+          if (bytes.length > 128 * 1024 * 1024) {
+            failures.add('${picked.name}: excede o limite de 128 MB');
+            continue;
+          }
+
+          final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+          final stem = safeName.substring(0, safeName.length - 4);
+          var target = File('${folder.path}/$safeName');
+          if (await target.exists()) {
+            target = File('${folder.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}.dll');
+          }
+          await target.writeAsBytes(bytes, flush: true);
+          _imported.insert(0, {
+            'name': picked.name,
+            'path': target.path,
+            'size': bytes.length,
+            'importedAt': DateTime.now().toIso8601String(),
+            'status': 'imported',
+          });
+          added++;
+        } catch (error) {
+          failures.add('${picked.name}: $error');
         }
-        await target.writeAsBytes(bytes, flush: true);
-        _imported.insert(0, {
-          'name': picked.name,
-          'path': target.path,
-          'size': await target.length(),
-          'importedAt': DateTime.now().toIso8601String(),
-        });
-        added++;
       }
-      await _saveImported();
-      if (mounted && added > 0) {
-        setState(() => _section = 1);
+
+      if (added > 0) {
+        await _saveImported();
+        if (mounted) setState(() => _section = 1);
+      }
+      if (mounted) {
+        final messages = <String>[];
+        if (added > 0) messages.add('$added DLL(s) importada(s).');
+        if (rejected > 0) messages.add('$rejected arquivo(s) ignorado(s): não são DLLs.');
+        if (failures.isNotEmpty) messages.add(failures.join(' | '));
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$added DLL(s) adicionada(s) em Mods Importados.')),
+          SnackBar(content: Text(messages.isEmpty ? 'Nenhuma DLL foi importada.' : messages.join(' '))),
         );
       }
     } catch (error) {
