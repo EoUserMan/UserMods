@@ -1,57 +1,123 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
   final List<String> selectedMods;
-  const VirtualEnvironmentPage({super.key, this.profileName = 'Perfil', this.selectedMods = const []});
+
+  const VirtualEnvironmentPage({
+    super.key,
+    this.profileName = 'Perfil',
+    this.selectedMods = const [],
+  });
+
   @override
   State<VirtualEnvironmentPage> createState() => _VirtualEnvironmentPageState();
 }
 
 class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
-  static const _steps = <String>[
-    'Preparando o ambiente virtual',
-    'Verificando a instalação original',
-    'Preparando a cópia isolada do Among Us',
-    'Iniciando o EoUserLoader',
-    'Inicializando o runtime Unity/IL2CPP',
-  ];
-  int _step = -1;
-  bool _loading = false;
-  bool _failed = false;
+  static const _gameChannel = MethodChannel('com.eouser.usermods/among');
+  bool _starting = false;
+  bool? _installed;
+  String _status = 'Pronto para verificar e iniciar o Among Us.';
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
   }
 
   @override
   void dispose() {
-    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     super.dispose();
   }
 
-  double get _progress => _step < 0 ? 0 : (_step + 1) / _steps.length;
+  Future<void> _startGame() async {
+    if (_starting) return;
 
-  Future<void> _startPreview() async {
-    if (_loading) return;
-    setState(() { _loading = true; _failed = false; _step = 0; });
-    for (var i = 0; i < _steps.length; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 850));
-      if (!mounted) return;
-      setState(() => _step = i);
+    if (!Platform.isAndroid) {
+      setState(() {
+        _error = 'O teste de inicialização está disponível somente no Android.';
+        _status = 'Plataforma não compatível.';
+      });
+      return;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    setState(() { _loading = false; _failed = true; });
+
+    setState(() {
+      _starting = true;
+      _error = null;
+      _installed = null;
+      _status = 'Verificando se o Among Us está instalado...';
+    });
+
+    try {
+      final info = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
+      final installed = info?['installed'] == true;
+      if (!mounted) return;
+
+      setState(() => _installed = installed);
+
+      if (!installed) {
+        setState(() {
+          _status = 'Among Us não encontrado neste aparelho.';
+          _error = 'Instale o Among Us pela loja oficial e tente novamente.';
+        });
+        return;
+      }
+
+      final version = info?['versionName']?.toString();
+      setState(() {
+        _status = version == null || version.isEmpty
+            ? 'Among Us encontrado. Solicitando abertura...'
+            : 'Among Us $version encontrado. Solicitando abertura...';
+      });
+
+      final launched = await _gameChannel.invokeMethod<bool>('launch');
+      if (!mounted) return;
+
+      if (launched == true) {
+        setState(() {
+          _status = 'Comando de abertura enviado ao Android.';
+          _error = null;
+        });
+      } else {
+        setState(() {
+          _status = 'O Android não encontrou uma tela inicial para o Among Us.';
+          _error = 'Não foi possível abrir o jogo. Verifique se a instalação está completa.';
+        });
+      }
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = 'O Android retornou uma falha ao iniciar o jogo.';
+        _error = '${e.code}: ${e.message ?? 'Sem detalhes adicionais.'}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = 'Não foi possível concluir o teste de inicialização.';
+        _error = e.toString();
+      });
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     const white = Colors.white;
     const muted = Color(0xFF9A9A9A);
+
     return Scaffold(
       backgroundColor: const Color(0xFF050505),
       body: SafeArea(
@@ -65,22 +131,62 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Row(children: [
-                      IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back, color: white)),
-                      Expanded(child: Text('UserMods • ${widget.profileName}', style: const TextStyle(color: white, fontSize: 19, fontWeight: FontWeight.w900))),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back, color: white),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'UserMods • ${widget.profileName}',
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
                       const Icon(Icons.layers_rounded, color: white),
                     ]),
                     const Spacer(),
                     Container(
-                      width: 82, height: 82,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF111111), border: Border.all(color: Colors.white24)),
-                      child: const Icon(Icons.rocket_launch_rounded, color: white, size: 40),
+                      width: 82,
+                      height: 82,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF111111),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: const Icon(
+                        Icons.rocket_launch_rounded,
+                        color: white,
+                        size: 40,
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    const Text('EoUserLoader', style: TextStyle(color: white, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    const Text(
+                      'EoUserLoader',
+                      style: TextStyle(
+                        color: white,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
+                    ),
                     const SizedBox(height: 5),
-                    Text('Perfil: ${widget.profileName} • Mods: ${widget.selectedMods.isEmpty ? 'Nenhum' : widget.selectedMods.join(', ')}', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
+                    Text(
+                      'Perfil: ${widget.profileName} • Mods selecionados: ${widget.selectedMods.isEmpty ? 'Nenhum' : widget.selectedMods.join(', ')}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: muted, fontSize: 11),
+                    ),
                     const Spacer(),
-                    const Text('PRÉVIA VISUAL • NÃO INICIA O JOGO REAL', style: TextStyle(color: Colors.white38, fontSize: 8, letterSpacing: .7)),
+                    const Text(
+                      'TESTE DE ABERTURA DO JOGO ORIGINAL',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 8,
+                        letterSpacing: .7,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -91,45 +197,89 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(_loading || _failed ? 'INICIALIZAÇÃO' : 'AMBIENTE VIRTUAL', style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                    const SizedBox(height: 9),
-                    if (_loading || _failed) ...[
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        const Text('Progresso', style: TextStyle(color: muted, fontSize: 11)),
-                        Text('${(_progress * 100).round()}%', style: const TextStyle(color: white, fontWeight: FontWeight.w800)),
-                      ]),
-                      const SizedBox(height: 7),
-                      ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: _progress, minHeight: 6, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation<Color>(white))),
-                      const SizedBox(height: 15),
-                      ...List.generate(_steps.length, (i) {
-                        final done = _step > i || (_failed && _step >= i);
-                        final active = _loading && _step == i;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: Row(children: [
-                            Icon(done ? Icons.check_circle : active ? Icons.sync : Icons.circle_outlined, size: 16, color: done || active ? white : Colors.white30),
-                            const SizedBox(width: 9),
-                            Expanded(child: Text(_steps[i], style: TextStyle(color: done || active ? white : muted, fontSize: 11))),
-                            if (active) const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.7, color: white)),
-                          ]),
-                        );
-                      }),
-                    ] else
-                      const Text('A tela de carregamento será exibida na horizontal, dentro do ambiente virtual, antes de abrir a cópia do jogo.', style: TextStyle(color: muted, fontSize: 12, height: 1.5)),
-                    if (_failed) ...[
-                      const SizedBox(height: 7),
+                    const Text(
+                      'INICIALIZAÇÃO',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Icon(
+                        _starting
+                            ? Icons.sync
+                            : _installed == true
+                                ? Icons.check_circle
+                                : _installed == false
+                                    ? Icons.cancel_outlined
+                                    : Icons.info_outline,
+                        color: white,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          _status,
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (_starting)
+                        const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: white,
+                          ),
+                        ),
+                    ]),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(color: const Color(0xFF171717), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white24)),
-                        child: const Text('FALHA: VIRTUAL_RUNTIME_NOT_CONNECTED\nO backend de virtualização ainda não foi integrado. Falha controlada de demonstração; o UserMods continua aberto.', style: TextStyle(color: muted, fontFamily: 'monospace', fontSize: 9, height: 1.4)),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF171717),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            color: muted,
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            height: 1.45,
+                          ),
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 13),
+                    const SizedBox(height: 18),
                     FilledButton.icon(
-                      onPressed: _loading ? null : _startPreview,
-                      icon: Icon(_failed ? Icons.refresh : Icons.play_arrow_rounded),
-                      label: Text(_loading ? 'Carregando...' : _failed ? 'Tentar novamente' : 'Iniciar ambiente virtual'),
-                      style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
+                      onPressed: _starting ? null : _startGame,
+                      icon: Icon(_starting
+                          ? Icons.hourglass_top
+                          : Icons.play_arrow_rounded),
+                      label: Text(_starting
+                          ? 'Verificando...'
+                          : 'Testar abertura do Among Us'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: white,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Este teste abre o jogo original. Os mods ainda não são carregados nesta etapa.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white38, fontSize: 9),
                     ),
                   ],
                 ),
