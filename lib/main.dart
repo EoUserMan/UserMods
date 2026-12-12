@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
+import 'supabase_account_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
