@@ -18,9 +18,10 @@ app.MapPost("/v1/decompile", async (HttpRequest request, CancellationToken reque
         return Results.Problem("Worker authentication is not configured.", statusCode: 503);
 
     var suppliedToken = request.Headers["X-Worker-Token"].ToString();
-    if (!CryptographicOperations.FixedTimeEquals(
-            System.Text.Encoding.UTF8.GetBytes(suppliedToken),
-            System.Text.Encoding.UTF8.GetBytes(workerToken)))
+    var suppliedTokenBytes = System.Text.Encoding.UTF8.GetBytes(suppliedToken);
+    var expectedTokenBytes = System.Text.Encoding.UTF8.GetBytes(workerToken);
+    if (suppliedTokenBytes.Length != expectedTokenBytes.Length ||
+        !CryptographicOperations.FixedTimeEquals(suppliedTokenBytes, expectedTokenBytes))
         return Results.Unauthorized();
 
     if (!request.HasFormContentType)
