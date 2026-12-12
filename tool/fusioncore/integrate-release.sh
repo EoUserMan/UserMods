@@ -81,7 +81,7 @@ activities = [
 ]
 for a in activities:
     name=a.split('android:name="')[1].split('"')[0]
-    if name not in s: s=s.replace('</application>', '        '+a+'\\n    </application>')
+    if name not in s: s=s.replace('</application>', '        '+a+'\n    </application>')
 p.write_text(s)
 PY
 
@@ -91,7 +91,7 @@ import sys
 from pathlib import Path
 p=Path(sys.argv[1]); s=p.read_text()
 if 'com.google.protobuf' not in s:
-    s=s.replace('plugins {', 'plugins {\\n    id("com.google.protobuf") version "0.9.4"\\n    id("kotlin-parcelize")', 1)
+    s=s.replace('plugins {', 'plugins {\n    id("com.google.protobuf") version "0.9.4"\n    id("kotlin-parcelize")', 1)
 if 'androidx.appcompat:appcompat' not in s:
     s=s.replace('dependencies {', '''dependencies {
     implementation("androidx.core:core:1.19.0")
