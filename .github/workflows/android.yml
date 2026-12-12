@@ -64,6 +64,14 @@ jobs:
           s = p.read_text()
           if 'com.innersloth.spacemafia' not in s:
               s = s.replace('<application', '<queries><package android:name="com.innersloth.spacemafia"/></queries>\n    <application', 1)
+          if 'android.intent.action.SEND' not in s:
+              share_filter = '''                <intent-filter>
+                              <action android:name="android.intent.action.SEND" />
+                              <category android:name="android.intent.category.DEFAULT" />
+                              <data android:mimeType="text/plain" />
+                          </intent-filter>
+              '''
+              s = s.replace('</activity>', share_filter + '\n        </activity>', 1)
           p.write_text(s)
           PY
 
