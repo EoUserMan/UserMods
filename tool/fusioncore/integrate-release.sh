@@ -199,6 +199,15 @@ if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
             version = "3.22.1"
         }
     }''', 1)
+
+# Always restrict the app to the ABI actually shipped by FusionCore.
+# The CMake path may already exist in a generated Gradle file, so ABI
+# filtering must not be conditional on inserting the CMake configuration.
+if 'abiFilters' not in s:
+    marker = 'defaultConfig {'
+    if marker not in s:
+        raise SystemExit("Could not find defaultConfig to restrict Android ABIs")
+    s = s.replace(marker, marker + nl + '        ndk { abiFilters += listOf("arm64-v8a") }', 1)
 if 'protobuf {' not in s:
     s += '''
 \nprotobuf {
