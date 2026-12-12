@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,12 +25,28 @@ class _AccountPageState extends State<AccountPage> {
   Duration _remaining = Duration.zero;
   String _message = 'Nenhuma sessão registrada neste aparelho.';
   bool _loading = true;
+  static const MethodChannel _shareMethods = MethodChannel('com.eouser.usermods/share');
+  static const EventChannel _shareEvents = EventChannel('com.eouser.usermods/share/events');
+  StreamSubscription<dynamic>? _shareSubscription;
 
   @override
   void initState() {
     super.initState();
     _restore();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  Future<void> _loadInitialSharedText() async {
+    try {
+      final value = await _shareMethods.invokeMethod<String>('getSharedText');
+      if (value != null && value.trim().isNotEmpty) _acceptSharedLink(value);
+    } catch (_) {}
+  }
+
+  void _acceptSharedLink(String value) {
+    if (!mounted) return;
+    _linkController.text = value.trim();
+    setState(() => _message = 'Link recebido pelo compartilhamento do Android. Toque em confirmar para processá-lo.');
   }
 
   Future<void> _restore() async {
@@ -136,6 +153,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _shareSubscription?.cancel();
     _linkController.dispose();
     super.dispose();
   }
@@ -155,7 +173,7 @@ class _AccountPageState extends State<AccountPage> {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Abra o gerenciador oficial da Innersloth, conclua o Merge Google e, se o fluxo fornecer um link de retorno, cole-o abaixo.',
+            'Faça o Merge Google no site da Innersloth. Depois você pode copiar o link e colar aqui, ou usar Compartilhar no navegador e escolher UserMods.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
@@ -171,15 +189,15 @@ class _AccountPageState extends State<AccountPage> {
             maxLines: 4,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              labelText: 'Link de retorno',
-              hintText: 'Cole aqui o link recebido...',
+              labelText: 'Link copiado ou compartilhado',
+              hintText: 'Cole o link ou compartilhe o site com UserMods...',
             ),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _registerLink,
             icon: const Icon(Icons.timer_outlined),
-            label: const Text('Ler prazo do link e iniciar cronômetro'),
+            label: const Text('Confirmar link e verificar prazo'),
           ),
           const SizedBox(height: 22),
           Card(
@@ -212,7 +230,7 @@ class _AccountPageState extends State<AccountPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Limitação: a página oficial não fornece, por si só, uma API pública de sessão para o UserMods. Este cronômetro só usa um campo exp encontrado no link; não valida credenciais, não detecta expiração no servidor e não renova a sessão automaticamente. O retorno automático pelo ✓ exige o callback/protocolo usado pelo Starlight.',
+            'Fluxo de entrada: Merge Google → escolher conta → copiar o link e colar aqui; OU Merge Google → escolher conta → Compartilhar → UserMods. O Android agora encaminha links compartilhados para este campo. Ainda precisamos identificar o formato exato do link/sessão usado pelo Starlight para validar a conta e sincronizar o cronômetro; ler exp sozinho não autentica nem renova a sessão.',
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
