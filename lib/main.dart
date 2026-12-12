@@ -54,10 +54,6 @@ class _UserModsShellState extends State<UserModsShell> {
     setState(() => importedFiles.insert(0, name));
   }
 
-  void _openProfile() {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage()));
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
