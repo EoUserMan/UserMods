@@ -159,35 +159,53 @@ class _ProfilesPageState extends State<ProfilesPage> {
       else if (_profiles.isEmpty)
         const Padding(padding: EdgeInsets.all(24), child: Text('Nenhum perfil criado ainda.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)))
       else
-        ...List.generate(_profiles.length, (i) {
-          final p = _profiles[i];
-          final iconIndex = (p['icon'] as int? ?? 0).clamp(0, _icons.length - 1);
-          return Card(
-            color: const Color(0xFF151515),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _openProfile(p),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Row(children: [
-                  CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: Colors.white)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p['name'] as String? ?? 'Perfil', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                  ])),
-                  PopupMenuButton<String>(
-                    onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Editar')),
-                      PopupMenuItem(value: 'delete', child: Text('Excluir')),
-                    ],
-                  ),
-                  const Icon(Icons.chevron_right, color: Colors.white54),
-                ]),
-              ),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1050 ? 3 : constraints.maxWidth >= 620 ? 2 : 1;
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _profiles.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisExtent: 112,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 10,
             ),
+            itemBuilder: (context, i) {
+              final p = _profiles[i];
+              final iconIndex = (p['icon'] as int? ?? 0).clamp(0, _icons.length - 1);
+              return Card(
+                color: const Color(0xFF151515),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _openProfile(p),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    child: Row(children: [
+                      CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: Colors.white)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p['name'] as String? ?? 'Perfil', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        ],
+                      )),
+                      PopupMenuButton<String>(
+                        onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Editar')),
+                          PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                        ],
+                      ),
+                      const Icon(Icons.chevron_right, color: Colors.white54),
+                    ]),
+                  ),
+                ),
+              );
+            },
           );
         }),
       const SizedBox(height: 12),
