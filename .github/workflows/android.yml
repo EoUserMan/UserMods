@@ -25,6 +25,13 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
+      - name: Integrate FusionCore release dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x tool/fusioncore/integrate-release.sh
+          tool/fusioncore/integrate-release.sh
+
       - name: Add Android internet permission
         shell: bash
         run: |
