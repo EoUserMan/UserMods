@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
@@ -82,7 +84,8 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
   Future<void> _decompileDll() async {
     final bytes = _dllBytes;
     final fileName = _dllFileName;
-    final session = Supabase.instance.client.auth.currentSession;
+    final client = Supabase.instance.client;
+    final session = client.auth.currentSession;
     if (session == null) {
       setState(() => _decompileError = 'Entre na sua conta UserMods antes de descompilar.');
       return;
@@ -97,12 +100,13 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       builder: (context) => AlertDialog(
         title: const Text('WARN: DLL para Windows'),
         content: const Text(
-          'Esta etapa envia a DLL ao ILSpy para extrair o código-fonte. '
-          'Ela ainda não converte nem compila o mod para Android. Deseja continuar?',
+          'A DLL será enviada ao ILSpy para extrair o código C#. '
+          'Em seguida, a IA OpenAI analisará automaticamente os arquivos extraídos '
+          'para identificar as adaptações necessárias para Android. Deseja continuar?',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Descompilar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continuar com ILSpy + IA')),
         ],
       ),
     );
@@ -112,8 +116,13 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       _decompiling = true;
       _decompileError = null;
       _decompileSaved = null;
+      _analysis = null;
+      _model = null;
+      _error = null;
     });
+
     try {
+      // Step 1: decompile the uploaded managed DLL on the private ILSpy worker.
       final request = http.MultipartRequest(
         'POST',
         Uri.parse('https://hgfegckrukgzrlluoqnp.supabase.co/functions/v1/ai-mod-decompile'),
@@ -157,8 +166,73 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       );
       if (!mounted) return;
       setState(() => _decompileSaved = saved == null
-          ? 'Descompilação concluída; salvamento cancelado.'
-          : 'ZIP salvo com sucesso.');
+          ? 'Descompilação concluída; salvamento do ZIP cancelado.'
+          : 'Código-fonte descompilado salvo em ZIP.');
+
+      // Step 2: extract C# files locally and send source (never the DLL) to the AI function.
+      final archive = ZipDecoder().decodeBytes(response.bodyBytes);
+      final sourceFiles = archive.files
+          .where((entry) => entry.isFile && entry.name.toLowerCase().endsWith('.cs'))
+          .toList();
+      if (sourceFiles.isEmpty) {
+        throw Exception('O ILSpy não encontrou arquivos C# no ZIP para a IA analisar.');
+      }
+
+      final sourceBuffer = StringBuffer();
+      for (final entry in sourceFiles) {
+        final raw = entry.content;
+        if (raw is! List<int>) continue;
+        final remaining = 60000 - sourceBuffer.length;
+        if (remaining <= 0) break;
+        final text = utf8.decode(raw, allowMalformed: true);
+        sourceBuffer
+          ..writeln('// FILE: ${entry.name}')
+          ..writeln(text.length <= remaining ? text : text.substring(0, remaining));
+      }
+      final extractedSource = sourceBuffer.toString().trim();
+      if (extractedSource.isEmpty) {
+        throw Exception('Os arquivos C# extraídos estavam vazios.');
+      }
+
+      final modName = _nameController.text.trim().isEmpty
+          ? baseName
+          : _nameController.text.trim();
+      final dependencies = _dependenciesController.text
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+      final aiResponse = await client.functions.invoke(
+        'ai-mod-analyze',
+        body: {
+          'mod_name': modName,
+          'source_code': extractedSource,
+          'dependencies': dependencies,
+          'target_runtime': 'Android ARM64 + FusionCore/BepInEx + Among Us',
+        },
+        headers: {'Authorization': 'Bearer ${session.accessToken}'},
+      );
+      final data = aiResponse.data;
+      if (aiResponse.status < 200 || aiResponse.status >= 300) {
+        final message = data is Map ? data['error']?.toString() : null;
+        throw Exception(message ?? 'A função de IA retornou HTTP ${aiResponse.status}.');
+      }
+      if (data is! Map || data['success'] != true || data['analysis'] == null) {
+        throw Exception('A resposta da IA veio em um formato inesperado.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _analysis = data['analysis'].toString();
+        _model = data['model']?.toString();
+        _decompileSaved = '${_decompileSaved ?? ''} IA analisou ${sourceFiles.length} arquivo(s) C# extraído(s).';
+      });
+    } on FunctionException catch (error) {
+      if (!mounted) return;
+      final details = error.details;
+      setState(() => _decompileError = details is Map
+          ? (details['error']?.toString() ?? 'A DLL foi descompilada, mas a IA falhou.')
+          : 'A DLL foi descompilada, mas a IA falhou: $details');
     } catch (error) {
       if (!mounted) return;
       setState(() => _decompileError =
@@ -322,7 +396,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
                     icon: _decompiling
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
                         : const Icon(Icons.code),
-                    label: Text(_decompiling ? 'Descompilando no ILSpy...' : 'Descompilar DLL com ILSpy'),
+                    label: Text(_decompiling ? 'ILSpy descompilando e IA analisando...' : 'Descompilar + analisar com IA'),
                     style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
                   ),
                 ),
@@ -421,7 +495,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
             ),
           const SizedBox(height: 9),
           const Text(
-            'Inspeção local dos cabeçalhos PE/CLR. Isso não descompila, converte nem executa a DLL.',
+            'Inspeção local dos cabeçalhos PE/CLR. Ao continuar, o ILSpy extrai o C# e a IA analisa automaticamente a compatibilidade Android; ainda não compila nem executa o mod.',
             style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4),
           ),
         ],
