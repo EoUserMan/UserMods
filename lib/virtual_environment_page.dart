@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   const VirtualEnvironmentPage({super.key});
@@ -69,7 +70,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
               )),
               const Icon(Icons.layers_rounded, color: white, size: 25),
             ]),
-            const SizedBox(height: 42),
+            const SizedBox(height: 8),
             Center(
               child: Container(
                 width: 116,
@@ -93,7 +94,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
               textAlign: TextAlign.center,
               style: TextStyle(color: muted, fontSize: 12),
             )),
-            const SizedBox(height: 38),
+            const SizedBox(height: 14),
             if (_loading || _failed) ...[
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text('INICIALIZAÇÃO', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
