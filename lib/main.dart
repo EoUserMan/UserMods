@@ -4,6 +4,8 @@ import 'account_page.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -182,39 +184,249 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class ModsPage extends StatelessWidget {
-  ModsPage({super.key});
+class ModsPage extends StatefulWidget {
+  const ModsPage({super.key});
+
+  @override
+  State<ModsPage> createState() => _ModsPageState();
+}
+
+class _ModsPageState extends State<ModsPage> {
+  static const _storageKey = 'usermods_imported_dlls';
+  int _section = 0;
+  bool _picking = false;
+  bool _loading = true;
+  List<Map<String, dynamic>> _imported = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadImported();
+  }
+
+  Future<void> _loadImported() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    final items = <Map<String, dynamic>>[];
+    if (raw != null) {
+      try {
+        for (final item in (jsonDecode(raw) as List)) {
+          if (item is Map) {
+            final entry = Map<String, dynamic>.from(item);
+            final path = entry['path']?.toString() ?? '';
+            if (path.isNotEmpty && await File(path).exists()) items.add(entry);
+          }
+        }
+      } catch (_) {
+        // Um registro corrompido não impede abrir a biblioteca.
+      }
+    }
+    if (!mounted) return;
+    setState(() { _imported = items; _loading = false; });
+  }
+
+  Future<void> _saveImported() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_storageKey, jsonEncode(_imported));
+  }
+
+  Future<void> _pickDll() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['dll'],
+        allowMultiple: true,
+      );
+      if (result.isEmpty) return;
+      final support = await getApplicationSupportDirectory();
+      final folder = Directory('${support.path}/eouserloader/imported-mods');
+      await folder.create(recursive: true);
+      var added = 0;
+      for (final picked in result.files) {
+        final sourcePath = picked.path;
+        if (sourcePath == null || sourcePath.isEmpty) continue;
+        final original = File(sourcePath);
+        if (!await original.exists()) continue;
+        final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        var target = File('${folder.path}/$safeName');
+        if (await target.exists()) {
+          final dot = safeName.lastIndexOf('.');
+          final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
+          final ext = dot > 0 ? safeName.substring(dot) : '.dll';
+          target = File('${folder.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$ext');
+        }
+        await original.copy(target.path);
+        _imported.insert(0, {
+          'name': picked.name,
+          'path': target.path,
+          'size': await target.length(),
+          'importedAt': DateTime.now().toIso8601String(),
+        });
+        added++;
+      }
+      await _saveImported();
+      if (mounted && added > 0) {
+        setState(() => _section = 1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$added DLL(s) adicionada(s) em Mods Importados.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao importar DLL: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _removeDll(int index) async {
+    final entry = _imported[index];
+    final path = entry['path']?.toString();
+    if (path != null) {
+      try {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+    setState(() => _imported.removeAt(index));
+    await _saveImported();
+  }
+
+  String _sizeLabel(dynamic value) {
+    final bytes = (value is num) ? value.toInt() : 0;
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 
   @override
   Widget build(BuildContext context) {
     return AppPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          PageTitle(title: 'Meus Mods', subtitle: 'Sua coleção em um só lugar.'),
-          SizedBox(height: 22),
-          ModTile(
-            name: 'OnePlayer',
-            description: 'Mod para partidas com um jogador.',
-            icon: Icons.person_rounded,
-            color: cyan,
-            status: 'Biblioteca inicial',
+        children: [
+          const PageTitle(title: 'Meus Mods', subtitle: 'Gerencie sua biblioteca e seus arquivos importados.'),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              Expanded(child: _sectionButton('Mods disponíveis', 0)),
+              Expanded(child: _sectionButton('Mods Importados', 1)),
+            ]),
           ),
-          SizedBox(height: 12),
-          ModTile(
-            name: 'Color',
-            description: 'Personalização de cores no jogo.',
-            icon: Icons.palette_rounded,
-            color: violet,
-            status: 'Biblioteca inicial',
-          ),
-          SizedBox(height: 20),
-          InfoNote(
-            icon: Icons.construction_rounded,
-            text: 'A instalação e a execução de mods serão implementadas conforme cada mod e versão do jogo forem preparados para Android.',
-          ),
+          const SizedBox(height: 20),
+          if (_section == 0) ...[
+            const ModTile(
+              name: 'OnePlayer',
+              description: 'Mod para partidas com um jogador.',
+              icon: Icons.person_rounded,
+              color: cyan,
+              status: 'Biblioteca inicial',
+            ),
+            const SizedBox(height: 12),
+            const ModTile(
+              name: 'Color',
+              description: 'Personalização de cores no jogo.',
+              icon: Icons.palette_rounded,
+              color: violet,
+              status: 'Biblioteca inicial',
+            ),
+            const SizedBox(height: 20),
+            const InfoNote(
+              icon: Icons.info_outline_rounded,
+              text: 'Os mods disponíveis aparecem aqui. A compatibilidade e o carregamento no Android dependem do runtime ARM64/IL2CPP.',
+            ),
+          ] else ...[
+            Row(children: [
+              const Expanded(child: SectionHeading(title: 'Suas DLLs importadas')),
+              IconButton(
+                tooltip: 'Importar DLL',
+                onPressed: _picking ? null : _pickDll,
+                icon: _picking
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.add_circle_outline, color: Colors.white),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _picking ? null : _pickDll,
+                icon: _picking
+                    ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.file_upload_outlined),
+                label: Text(_picking ? 'Importando...' : 'Importar DLL do aparelho'),
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const InfoNote(
+              icon: Icons.info_outline_rounded,
+              text: 'As DLLs são copiadas para a pasta privada do UserMods e ficam salvas mesmo depois de fechar o app. Importar ainda não ativa nem executa a DLL no Among Us.',
+            ),
+            const SizedBox(height: 16),
+            if (_loading)
+              const Center(child: Padding(
+                padding: EdgeInsets.all(22),
+                child: CircularProgressIndicator(color: Colors.white),
+              ))
+            else if (_imported.isEmpty)
+              const EmptyState(icon: Icons.inbox_outlined, text: 'Nenhuma DLL importada ainda.')
+            else
+              ...List.generate(_imported.length, (index) {
+                final entry = _imported[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Container(
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
+                    child: Row(children: [
+                      const Icon(Icons.extension_outlined, color: Colors.white, size: 22),
+                      const SizedBox(width: 11),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(entry['name']?.toString() ?? 'mod.dll',
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          Text(_sizeLabel(entry['size']),
+                              style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                        ],
+                      )),
+                      IconButton(
+                        tooltip: 'Remover DLL',
+                        onPressed: () => _removeDll(index),
+                        icon: const Icon(Icons.delete_outline, color: Colors.white70),
+                      ),
+                    ]),
+                  ),
+                );
+              }),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _sectionButton(String label, int index) {
+    final selected = _section == index;
+    return TextButton(
+      onPressed: () => setState(() => _section = index),
+      style: TextButton.styleFrom(
+        backgroundColor: selected ? Colors.white : Colors.transparent,
+        foregroundColor: selected ? Colors.black : Colors.white70,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 5),
+      ),
+      child: Text(label, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
     );
   }
 }
