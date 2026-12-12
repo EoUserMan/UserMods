@@ -31,11 +31,33 @@ jobs:
           set -euo pipefail
           res="android/app/src/main/res"
           mkdir -p "$res/drawable-nodpi" "$res/mipmap-anydpi-v26"
-          cp tool/assets/usermods_icon.png "$res/drawable-nodpi/ic_launcher_foreground.png"
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Image.open("tool/assets/usermods_icon.png").convert("RGBA")
+          source = source.resize((1024, 1024), Image.Resampling.LANCZOS)
+          source.save("/tmp/usermods_icon_normalized.png", format="PNG", optimize=True)
+          Image.open("/tmp/usermods_icon_normalized.png").verify()
+          PY
+          cp /tmp/usermods_icon_normalized.png "$res/drawable-nodpi/ic_launcher_foreground.png"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            case "$density" in
+              mdpi) size=48 ;;
+              hdpi) size=72 ;;
+              xhdpi) size=96 ;;
+              xxhdpi) size=144 ;;
+              xxxhdpi) size=192 ;;
+            esac
             mkdir -p "$res/mipmap-$density"
-            cp tool/assets/usermods_icon.png "$res/mipmap-$density/ic_launcher.png"
-            cp tool/assets/usermods_icon.png "$res/mipmap-$density/ic_launcher_round.png"
+            python3 - "$size" "$res/mipmap-$density" <<'PY'
+          from PIL import Image
+          import sys
+          size, out = int(sys.argv[1]), sys.argv[2]
+          image = Image.open("/tmp/usermods_icon_normalized.png").convert("RGBA")
+          image.resize((size, size), Image.Resampling.LANCZOS).save(out + "/ic_launcher.png", format="PNG", optimize=True)
+          image.resize((size, size), Image.Resampling.LANCZOS).save(out + "/ic_launcher_round.png", format="PNG", optimize=True)
+          PY
           done
           cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
