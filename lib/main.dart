@@ -877,7 +877,14 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      child: child,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(
+          color: Colors.white,
+          decoration: TextDecoration.none,
+          decorationColor: Colors.transparent,
+        ),
+        child: child,
+      ),
     );
   }
 }
