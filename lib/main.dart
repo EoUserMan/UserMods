@@ -1110,13 +1110,14 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final _formKey = GlobalKey<FormState>();
-  final _friendId = TextEditingController(text: 'closesense#5474');
+  final _friendId = TextEditingController();
   final _channel = TextEditingController();
   final _channelUrl = TextEditingController();
   final _reason = TextEditingController();
   final _subscribers = TextEditingController();
   String _platform = 'YouTube';
   bool _sent = false;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -1129,7 +1130,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _submitRequest() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1142,6 +1143,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A tag CC exige pelo menos 1.000 inscritos no YouTube.')));
       return;
     }
+    setState(() => _submitting = true);
     try {
       await Supabase.instance.client.from('cc_requests').insert({
         'user_id': user.id,
@@ -1167,6 +1169,8 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Erro ao enviar solicitação: $error')),
       );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -1190,35 +1194,8 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const SupabaseAccountPanel(),
           const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: violet.withValues(alpha: .28))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('PRÉVIA DO PERFIL', style: TextStyle(color: cyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-              const SizedBox(height: 15),
-              Row(children: [
-                Container(width: 48, height: 48, decoration: BoxDecoration(gradient: const LinearGradient(colors: [violet, cyan]), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.person_rounded, color: Colors.white, size: 27)),
-                const SizedBox(width: 12),
-                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('Seu nome', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    SizedBox(width: 6),
-                    VerifiedMark(color: Color(0xFF42A5F5)),
-                  ]),
-                  SizedBox(height: 7),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    ProfileTag(label: 'CRIADOR', first: Color(0xFF555555), second: Color(0xFF222222)),
-                    SizedBox(width: 6),
-                    ProfileTag(label: 'DUAS CORES', first: Color(0xFF777777), second: Color(0xFF333333)),
-                  ]),
-                ])),
-              ]),
-              const SizedBox(height: 12),
-              Text('Exemplo visual. O selo e as tags reais serão atribuídos pelo painel administrativo.', style: TextStyle(color: Colors.white.withValues(alpha: .55), fontSize: 11, height: 1.4)),
-            ]),
-          ),
-          const SizedBox(height: 22),
+          _creatorStatusCard(),
+          const SizedBox(height: 18),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
@@ -1229,16 +1206,16 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.video_camera_front_outlined)),
+                Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.video_camera_front_outlined, color: cyan)),
                 const SizedBox(width: 11),
                 const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('SOLICITAR TAG CC', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: .7)),
-                  Text('Análise de criador de conteúdo', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                  Text('Programa de Criadores', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                  Text('Solicite a análise da sua tag CC', style: TextStyle(color: Colors.white54, fontSize: 11)),
                 ])),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(20)), child: const Text('YouTube', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: cyan.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: const Text('CC', style: TextStyle(color: cyan, fontSize: 10, fontWeight: FontWeight.w900))),
               ]),
               const SizedBox(height: 12),
-              const Text('Preencha os dados do seu canal. A equipe vai revisar sua solicitação e atualizar o status por aqui.', style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),
+              const Text('Informe os dados reais do seu canal. A solicitação será enviada para análise da equipe.', style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),
               const SizedBox(height: 16),
               Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('IDENTIFICAÇÃO', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
@@ -1269,10 +1246,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 _profileField(controller: _reason, label: 'Por que deseja a tag CC?', hint: 'Conte sobre seus vídeos, frequência e comunidade...', icon: Icons.edit_note_rounded, maxLines: 4),
                 const SizedBox(height: 14),
                 SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: _sent ? null : _submitRequest,
-                  icon: Icon(_sent ? Icons.check_circle_outline : Icons.send_rounded, size: 18),
-                  label: Text(_sent ? 'Solicitação enviada' : 'Enviar para análise'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF80D5E2), foregroundColor: const Color(0xFF06252A), padding: const EdgeInsets.symmetric(vertical: 15)),
+                  onPressed: (_sent || _submitting) ? null : _submitRequest,
+                  icon: _submitting ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(_sent ? Icons.check_circle_outline : Icons.send_rounded, size: 18),
+                  label: Text(_submitting ? 'Enviando...' : _sent ? 'Solicitação enviada' : 'Enviar solicitação'),
+                  style: FilledButton.styleFrom(backgroundColor: cyan, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 )),
                 if (_sent) ...[
                   const SizedBox(height: 10),
@@ -1288,6 +1265,37 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Widget _creatorStatusCard() {
+    final user = Supabase.instance.client.auth.currentUser;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: .09)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 46, height: 46,
+          decoration: BoxDecoration(color: cyan.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)),
+          child: Icon(user == null ? Icons.person_outline_rounded : Icons.account_circle_rounded, color: cyan, size: 25),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(user == null ? 'Perfil não conectado' : 'Conta UserMods conectada',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          const SizedBox(height: 3),
+          Text(user?.email ?? 'Entre na sua conta para solicitar a tag CC.',
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ])),
+        Icon(user == null ? Icons.lock_outline_rounded : Icons.check_circle_rounded,
+          color: user == null ? Colors.white38 : Colors.greenAccent, size: 19),
+      ]),
+    );
+  }
+
   Widget _profileField({required TextEditingController controller, required String label, required String hint, required IconData icon, TextInputType? keyboardType, int maxLines = 1}) {
     return TextFormField(
       controller: controller,
@@ -1295,7 +1303,18 @@ class _ProfilePageState extends State<ProfilePage> {
       maxLines: maxLines,
       style: const TextStyle(fontSize: 13),
       decoration: _fieldDecoration(label, icon).copyWith(hintText: hint),
-      validator: (value) => (value == null || value.trim().isEmpty) ? 'Preencha este campo.' : null,
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (text.isEmpty) return 'Preencha este campo.';
+        if (controller == _subscribers && ((int.tryParse(text) ?? 0) < 1000)) return 'Informe pelo menos 1.000 inscritos.';
+        if (controller == _reason && text.length < 10) return 'Explique um pouco mais (mínimo 10 caracteres).';
+        if (controller == _channelUrl) {
+          final uri = Uri.tryParse(text);
+          final host = uri?.host.toLowerCase() ?? '';
+          if (uri == null || uri.scheme != 'https' || !(host == 'youtube.com' || host.endsWith('.youtube.com') || host == 'youtu.be')) return 'Informe um link válido do YouTube.';
+        }
+        return null;
+      },
     );
   }
 
