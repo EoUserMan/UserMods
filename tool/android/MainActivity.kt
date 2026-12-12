@@ -3,6 +3,12 @@ package com.eouser.usermods
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.io.File
 import java.util.concurrent.TimeUnit
 import io.flutter.embedding.android.FlutterActivity
@@ -14,6 +20,41 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.eouser.usermods/amongus"
     private val shareChannelName = "com.eouser.usermods/share"
     private val logsChannelName = "com.eouser.usermods/logs"
+    private val starlightChannelName = "com.eouser.usermods/starlight"
+    private val starlightFile by lazy { File(noBackupFilesDir, "starlight-google-login.bin") }
+    private val starlightKeyAlias = "usermods.starlight.google.v1"
+
+    private fun starlightKey(): SecretKey {
+        val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(starlightKeyAlias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(starlightKeyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
+    }
+
+    private fun saveStarlightToken(token: String, expiry: Long) {
+        require(token.split(".").size == 3) { "Token JWT inválido." }
+        require(expiry * 1000L > System.currentTimeMillis()) { "Token expirado." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, starlightKey())
+        val payload = cipher.iv + cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val temp = File(starlightFile.parentFile, starlightFile.name + ".tmp")
+        temp.writeBytes(payload)
+        if (!temp.renameTo(starlightFile)) { temp.delete(); throw IllegalStateException("Não foi possível salvar o login.") }
+    }
+
+    private fun consumeStarlightToken(): String? {
+        if (!starlightFile.exists()) return null
+        val payload = starlightFile.readBytes()
+        require(payload.size > 12) { "Armazenamento do login inválido." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, starlightKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+        val token = cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8)
+        starlightFile.delete()
+        return token
+    }
     private val amongUsPackage = "com.innersloth.spacemafia"
     private var pendingSharedText: String? = null
     private var shareEvents: EventChannel.EventSink? = null
@@ -113,6 +154,24 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, starlightChannelName)
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "saveGoogleLogin" -> {
+                            val token = call.argument<String>("token") ?: throw IllegalArgumentException("Token ausente.")
+                            val expiry = call.argument<Number>("expiry")?.toLong() ?: throw IllegalArgumentException("Expiração ausente.")
+                            saveStarlightToken(token, expiry)
+                            result.success(true)
+                        }
+                        "hasGoogleLogin" -> result.success(starlightFile.exists())
+                        "consumeGoogleLogin" -> result.success(consumeStarlightToken())
+                        "clearGoogleLogin" -> result.success(!starlightFile.exists() || starlightFile.delete())
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) { result.error("STARLIGHT_STORAGE_FAILED", error.message, null) }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "getSharedText") {
