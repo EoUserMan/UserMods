@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          target="android/app/src/main/kotlin/com/eouser/usermods/usermods"
+          target="android/app/src/main/kotlin/com/eouser/usermods"
           mkdir -p "$target"
           cp tool/android/MainActivity.kt "$target/MainActivity.kt"
           python3 - <<'PY'
