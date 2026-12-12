@@ -42,15 +42,6 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
     super.dispose();
   }
 
-  Future<void> _startGame() async {
-    if (!mounted) return;
-    setState(() {
-      _starting = false;
-      _error = 'A virtualização ainda não está integrada. O UserMods não deve abrir a instalação original como se fosse uma cópia modificada.';
-      _status = 'Ambiente virtual aguardando implementação do runtime Android.';
-      _installed = null;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,13 +192,9 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ],
                     const SizedBox(height: 18),
                     FilledButton.icon(
-                      onPressed: _starting ? null : _startGame,
-                      icon: Icon(_starting
-                          ? Icons.hourglass_top
-                          : Icons.play_arrow_rounded),
-                      label: Text(_starting
-                          ? 'Verificando...'
-                          : 'Ambiente virtual ainda não disponível'),
+                      onPressed: null,
+                      icon: const Icon(Icons.lock_outline_rounded),
+                      label: const Text('Ambiente virtual ainda não disponível'),
                       style: FilledButton.styleFrom(
                         backgroundColor: white,
                         foregroundColor: Colors.black,
