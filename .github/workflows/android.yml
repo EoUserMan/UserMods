@@ -25,32 +25,26 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
-      - name: Apply UserMods launcher icon
+      - name: Apply supplied UserMods launcher icon
         shell: bash
         run: |
           set -euo pipefail
           res="android/app/src/main/res"
-          mkdir -p "$res/drawable" "$res/mipmap-anydpi-v26"
-          cat > "$res/drawable/ic_user_mods_foreground.xml" <<'XML'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#F1D9A8" android:strokeColor="#281814"
-                  android:strokeWidth="6" android:strokeLineJoin="round"
-                  android:pathData="M10,76 C17,69 18,51 24,34 C29,17 43,11 59,12 C78,12 91,25 94,43 L100,76 C101,83 94,88 84,89 L23,89 C12,88 6,83 10,76 Z"/>
-              <path android:fillColor="#D5B982"
-                  android:pathData="M23,65 C39,73 70,74 94,64 L98,78 C76,87 38,87 12,78 Z"/>
-              <path android:fillColor="#C5A36D"
-                  android:pathData="M36,43 A4,4 0 1,0 36,51 A4,4 0 1,0 36,43 M50,43 A4,4 0 1,0 50,51 A4,4 0 1,0 50,43"/>
-          </vector>
-          XML
+          mkdir -p "$res/drawable-nodpi" "$res/mipmap-anydpi-v26"
+          cp tool/assets/usermods_icon.png "$res/drawable-nodpi/ic_launcher_foreground.png"
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$res/mipmap-$density"
+            cp tool/assets/usermods_icon.png "$res/mipmap-$density/ic_launcher.png"
+            cp tool/assets/usermods_icon.png "$res/mipmap-$density/ic_launcher_round.png"
+          done
           cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@android:color/transparent"/>
-              <foreground android:drawable="@drawable/ic_user_mods_foreground"/>
+              <background android:drawable="@android:color/black"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
           </adaptive-icon>
           XML
           cp "$res/mipmap-anydpi-v26/ic_launcher.xml" "$res/mipmap-anydpi-v26/ic_launcher_round.xml"
+
       - name: Configure Among Us Android bridge
         shell: bash
         run: |
