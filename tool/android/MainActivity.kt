@@ -3,6 +3,8 @@ package com.eouser.usermods
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import java.io.File
+import java.util.concurrent.TimeUnit
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -11,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channelName = "com.eouser.usermods/amongus"
     private val shareChannelName = "com.eouser.usermods/share"
+    private val logsChannelName = "com.eouser.usermods/logs"
     private val amongUsPackage = "com.innersloth.spacemafia"
     private var pendingSharedText: String? = null
     private var shareEvents: EventChannel.EventSink? = null
@@ -66,6 +69,45 @@ class MainActivity : FlutterActivity() {
                             }
                         } catch (error: Exception) {
                             result.error("GAME_LAUNCH_FAILED", error.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, logsChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "readLogs" -> {
+                        try {
+                            val process = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "1200")
+                                .redirectErrorStream(true).start()
+                            val finished = process.waitFor(4, TimeUnit.SECONDS)
+                            if (!finished) process.destroyForcibly()
+                            val logcat = if (finished) process.inputStream.bufferedReader().use { it.readText() } else "Logcat timeout"
+                            val localFiles = listOf(
+                                File(filesDir, "eouserloader/logs"),
+                                File(filesDir, "virtual-environment/BepInEx")
+                            )
+                            val fileLogs = localFiles.filter { it.exists() }.flatMap { dir ->
+                                dir.walkTopDown().filter { it.isFile && (it.extension.equals("log", true) || it.name.contains("LogOutput")) }
+                                    .take(8).map { file ->
+                                        try { "\\n--- ${file.name} ---\\n" + file.readText().takeLast(180000) }
+                                        catch (_: Exception) { "" }
+                                    }.toList()
+                            }.joinToString("\\n")
+                            result.success((logcat + "\\n" + fileLogs).takeLast(450000))
+                        } catch (error: Exception) {
+                            result.error("LOG_READ_FAILED", error.message, null)
+                        }
+                    }
+                    "clearLogs" -> {
+                        try {
+                            val process = ProcessBuilder("logcat", "-c").start()
+                            process.waitFor(3, TimeUnit.SECONDS)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("LOG_CLEAR_FAILED", error.message, null)
                         }
                     }
                     else -> result.notImplemented()
