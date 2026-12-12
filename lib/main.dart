@@ -1,7 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
-import 'virtual_environment_page.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -140,17 +139,7 @@ class HomePage extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
                   ),
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VirtualEnvironmentPage())),
-                  icon: const Icon(Icons.layers_rounded, size: 18),
-                  label: const Text('Abrir ambiente virtual'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white38),
-                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
-                  ),
-                ),
+
               ],
             ),
           ),
