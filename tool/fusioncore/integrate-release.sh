@@ -38,14 +38,17 @@ from pathlib import Path
 root = Path(sys.argv[1])
 for path in root.rglob("*.java"):
     source = path.read_text()
-    if "R." not in source or "import com.eouser.usermods.R;" in source:
-        continue
-    lines = source.splitlines()
-    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
-    if package_index is not None:
-        lines.insert(package_index + 1, "")
-        lines.insert(package_index + 2, "import com.eouser.usermods.R;")
-        path.write_text(chr(10).join(lines) + chr(10))
+    source = source.replace("import dev.allofus.fusioncore.R;", "import com.eouser.usermods.R;")
+    source = source.replace("import dev.allofus.fusioncore.BuildConfig;", "import com.eouser.usermods.BuildConfig;")
+    source = source.replace("dev.allofus.fusioncore.BuildConfig", "com.eouser.usermods.BuildConfig")
+    if "R." in source and "import com.eouser.usermods.R;" not in source:
+        lines = source.splitlines()
+        package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+        if package_index is not None:
+            lines.insert(package_index + 1, "")
+            lines.insert(package_index + 2, "import com.eouser.usermods.R;")
+            source = chr(10).join(lines) + chr(10)
+    path.write_text(source)
 PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
