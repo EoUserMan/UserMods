@@ -33,6 +33,10 @@ class _AccountPageState extends State<AccountPage> {
   void initState() {
     super.initState();
     _restore();
+    _loadInitialSharedText();
+    _shareSubscription = _shareEvents.receiveBroadcastStream().listen((dynamic value) {
+      if (value is String && value.trim().isNotEmpty) _acceptSharedLink(value);
+    });
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
