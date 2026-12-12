@@ -71,21 +71,23 @@ class _UserModsShellState extends State<UserModsShell> {
   void initState() {
     super.initState();
     _shareSubscription = _shareEvents.receiveBroadcastStream().listen((dynamic value) {
-      if (value is String && value.trim().isNotEmpty) _openStarlightAccount();
+      if (value is String && value.trim().isNotEmpty) _openStarlightAccount(value);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         final shared = await _shareMethods.invokeMethod<String>('getSharedText');
-        if (shared != null && shared.trim().isNotEmpty) _openStarlightAccount();
+        if (shared != null && shared.trim().isNotEmpty) _openStarlightAccount(shared);
       } catch (_) {}
     });
   }
 
-  Future<void> _openStarlightAccount() async {
+  Future<void> _openStarlightAccount([String? sharedText]) async {
     if (!mounted || _openingSharedAccount) return;
     _openingSharedAccount = true;
     try {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage()));
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => AccountPage(initialSharedText: sharedText),
+      ));
     } finally {
       _openingSharedAccount = false;
     }
