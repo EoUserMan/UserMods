@@ -45,7 +45,7 @@ for path in root.rglob("*.java"):
     if package_index is not None:
         lines.insert(package_index + 1, "")
         lines.insert(package_index + 2, "import com.eouser.usermods.R;")
-        path.write_text("\\n".join(lines) + "\\n")
+        path.write_text(chr(10).join(lines) + chr(10))
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
@@ -148,13 +148,14 @@ dependency_lines = [
     '    implementation("com.google.android.material:material:1.12.0")',
     '    implementation("com.google.protobuf:protobuf-javalite:4.35.1")',
 ]
+nl = chr(10)
 if 'dependencies {' not in s:
-    s += '\\ndependencies {\\n' + '\\n'.join(dependency_lines) + '\\n}\\n'
+    s += nl + 'dependencies {' + nl + nl.join(dependency_lines) + nl + '}' + nl
 else:
     for dependency in dependency_lines:
         coordinate = dependency.split('"')[1]
         if coordinate not in s:
-            s = s.replace('dependencies {', 'dependencies {\\n' + dependency, 1)
+            s = s.replace('dependencies {', 'dependencies {' + nl + dependency, 1)
 
 if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     s=s.replace('android {', '''android {
