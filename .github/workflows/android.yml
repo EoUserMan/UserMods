@@ -27,6 +27,8 @@ jobs:
 
       - name: Integrate FusionCore release dependencies
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           chmod +x tool/fusioncore/integrate-release.sh
