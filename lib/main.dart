@@ -901,26 +901,44 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _submitRequest() async {
     if (!_formKey.currentState!.validate()) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entre na sua conta UserMods antes de enviar uma solicitação CC.')),
+      );
+      return;
+    }
     final subscriberCount = int.tryParse(_subscribers.text.trim());
     if (subscriberCount == null || subscriberCount < 1000) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A tag CC exige pelo menos 1.000 inscritos no YouTube.')));
       return;
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cc_request_draft', jsonEncode({
-      'friendId': _friendId.text.trim(),
-      'channel': _channel.text.trim(),
-      'platform': _platform,
-      'subscribers': subscriberCount,
-      'channelUrl': _channelUrl.text.trim(),
-      'reason': _reason.text.trim(),
-      'savedAt': DateTime.now().toIso8601String(),
-    }));
-    if (!mounted) return;
-    setState(() => _sent = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Solicitação salva neste aparelho. O envio ao painel ainda depende do servidor.')),
-    );
+    try {
+      await Supabase.instance.client.from('cc_requests').insert({
+        'user_id': user.id,
+        'friend_id': _friendId.text.trim(),
+        'channel_name': _channel.text.trim(),
+        'platform': _platform,
+        'subscribers': subscriberCount,
+        'channel_url': _channelUrl.text.trim(),
+        'reason': _reason.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() => _sent = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Solicitação CC enviada para análise!')),
+      );
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível enviar: ${error.message}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao enviar solicitação: $error')),
+      );
+    }
   }
 
   @override
@@ -940,6 +958,8 @@ class _ProfilePageState extends State<ProfilePage> {
               style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 13)),
             ),
           ),
+          const SizedBox(height: 14),
+          const SupabaseAccountPanel(),
           const SizedBox(height: 18),
           Container(
             width: double.infinity,
@@ -1000,11 +1020,11 @@ class _ProfilePageState extends State<ProfilePage> {
             )),
             if (_sent) ...[
               const SizedBox(height: 10),
-              const InfoNote(icon: Icons.info_outline_rounded, text: 'Seus dados foram validados nesta prévia. O envio real e a análise pelo EoUser Host+ ainda precisam da integração com o servidor.'),
+              const InfoNote(icon: Icons.info_outline_rounded, text: 'Sua solicitação foi enviada ao Supabase e ficará aguardando análise da equipe.'),
             ],
           ])),
           const SizedBox(height: 18),
-          const InfoNote(icon: Icons.verified_user_outlined, text: 'O selo de verificado e as tags oficiais não podem ser escolhidos pelo usuário. Eles serão concedidos ou removidos por você no painel do EoUser Host+, usando o Friend ID.'),
+          const InfoNote(icon: Icons.verified_user_outlined, text: 'O selo e as tags oficiais só podem ser concedidos pela equipe autorizada. O status da solicitação será controlado pelo servidor.'),
         ],
       ),
     );
