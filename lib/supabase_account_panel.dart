@@ -11,7 +11,7 @@ class SupabaseAccountPanel extends StatefulWidget {
 class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _ownerId = TextEditingController(text: 'EOU-1FBAF186249EA01647E4AE5A');
+  final _ownerId = TextEditingController();
   final _ownerMasterPassword = TextEditingController();
   bool _busy = false;
   bool _showSignUp = false;
@@ -183,9 +183,9 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
           Expanded(child: Text('Verificação do proprietário', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
         ]),
         const SizedBox(height: 6),
-        const Text('Entre na conta UserMods e informe as duas credenciais de proprietário. O servidor confirma a identidade; o ID sozinho não libera privilégios.', style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4)),
+        const Text('Entre na conta UserMods e informe as credenciais privadas do proprietário. A confirmação é feita no servidor e vinculada permanentemente à primeira conta validada.', style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4)),
         const SizedBox(height: 12),
-        TextField(controller: _ownerId, autocorrect: false, decoration: _decoration('ID de proprietário', Icons.fingerprint_rounded)),
+        TextField(controller: _ownerId, autocorrect: false, decoration: _decoration('Código de proprietário', Icons.fingerprint_rounded).copyWith(hintText: 'Código configurado pelo servidor')),
         const SizedBox(height: 9),
         TextField(
           controller: _ownerMasterPassword,
