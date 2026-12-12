@@ -6,9 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://hgfegckrukgzrlluoqnp.supabase.co',
+    publishableKey: 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
+  );
   runApp(const UserModsApp());
 }
 
