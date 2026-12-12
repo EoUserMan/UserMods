@@ -348,20 +348,17 @@ class _ModsPageState extends State<ModsPage> {
     if (_picking) return;
     setState(() => _picking = true);
     try {
-      // Alguns provedores Android não retornam DLLs quando FileType.custom
-      // recebe uma extensão minúscula. Abrimos o seletor geral e filtramos
-      // a extensão sem diferenciar maiúsculas/minúsculas.
-      final result = await FilePicker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: true,
-        withData: true,
       );
-      if (result.isEmpty) return;
+      final files = result?.files ?? <PlatformFile>[];
+      if (files.isEmpty) return;
 
-      final selected = result.where(
+      final selected = files.where(
         (file) => file.name.toLowerCase().trim().endsWith('.dll'),
       ).toList();
-      final rejected = result.length - selected.length;
+      final rejected = files.length - selected.length;
       if (selected.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -379,7 +376,12 @@ class _ModsPageState extends State<ModsPage> {
 
       for (final picked in selected) {
         try {
-          final bytes = picked.bytes ?? await picked.readAsBytes();
+          final sourcePath = picked.path;
+          if (sourcePath == null || sourcePath.isEmpty) {
+            failures.add('${picked.name}: o Android não forneceu o caminho do arquivo');
+            continue;
+          }
+          final bytes = await File(sourcePath).readAsBytes();
           if (bytes.isEmpty) {
             failures.add('${picked.name}: arquivo vazio ou inacessível');
             continue;
