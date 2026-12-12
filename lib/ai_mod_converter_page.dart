@@ -32,6 +32,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
   String? _dllFileName;
   String? _decompileError;
   String? _decompileSaved;
+  String? _compileResult;
 
   @override
   void dispose() {
@@ -51,6 +52,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       _dllFileName = null;
       _decompileError = null;
       _decompileSaved = null;
+      _compileResult = null;
     });
     try {
       final file = await FilePicker.pickFile(
@@ -116,6 +118,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       _decompiling = true;
       _decompileError = null;
       _decompileSaved = null;
+      _compileResult = null;
       _analysis = null;
       _model = null;
       _error = null;
@@ -226,7 +229,81 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
         _analysis = data['analysis'].toString();
         _model = data['model']?.toString();
         _decompileSaved = '${_decompileSaved ?? ''} IA analisou ${sourceFiles.length} arquivo(s) C# extraído(s).';
+        _compileResult = 'IA está adaptando o código para Android ARM64...';
       });
+
+      // Step 3: ask the AI for adapted C# source (not just a report).
+      final conversionResponse = await client.functions.invoke(
+        'ai-mod-analyze',
+        body: {
+          'mode': 'convert',
+          'mod_name': modName,
+          'source_code': extractedSource,
+          'dependencies': dependencies,
+          'target_runtime': 'Android ARM64 + FusionCore/BepInEx + Among Us; netstandard2.1',
+        },
+        headers: {'Authorization': 'Bearer ${session.accessToken}'},
+      );
+      final conversion = conversionResponse.data;
+      if (conversionResponse.status < 200 || conversionResponse.status >= 300 ||
+          conversion is! Map || conversion['success'] != true ||
+          conversion['converted_source'] == null) {
+        final reason = conversion is Map ? conversion['error']?.toString() : null;
+        throw Exception(reason ?? 'A IA não conseguiu gerar o código adaptado.');
+      }
+      final convertedSource = conversion['converted_source'].toString().trim();
+      if (convertedSource.isEmpty) throw Exception('A IA retornou código adaptado vazio.');
+
+      // Step 4: package the generated source and ask the isolated worker to compile it.
+      final sourceArchive = Archive()
+        ..addFile(ArchiveFile('ConvertedMod.cs', utf8.encode(convertedSource).length,
+            utf8.encode(convertedSource)));
+      final sourceZip = ZipEncoder().encode(sourceArchive);
+      if (sourceZip == null || sourceZip.isEmpty) {
+        throw Exception('Não foi possível empacotar o código C# adaptado.');
+      }
+      if (!mounted) return;
+      setState(() => _compileResult = 'Código adaptado. Compilando DLL gerenciada...');
+
+      final compileRequest = http.MultipartRequest(
+        'POST',
+        Uri.parse('https://hgfegckrukgzrlluoqnp.supabase.co/functions/v1/ai-mod-compile'),
+      );
+      compileRequest.headers.addAll({
+        'Authorization': 'Bearer ${session.accessToken}',
+        'apikey': 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX5',
+      });
+      compileRequest.files.add(http.MultipartFile.fromBytes(
+        'sources', sourceZip, filename: 'converted-source.zip',
+      ));
+      final compileStream = await compileRequest.send().timeout(const Duration(seconds: 225));
+      final compileResponse = await http.Response.fromStream(compileStream);
+      if (compileResponse.statusCode != 200) {
+        String details = 'Compilador retornou HTTP ${compileResponse.statusCode}.';
+        try {
+          final body = jsonDecode(compileResponse.body);
+          if (body is Map) {
+            details = body['diagnostics']?.toString() ??
+                body['error']?.toString() ?? details;
+          }
+        } catch (_) {
+          if (compileResponse.body.isNotEmpty) details = compileResponse.body;
+        }
+        if (!mounted) return;
+        setState(() => _compileResult =
+            'Código convertido, mas a compilação não passou. Isso normalmente indica referências do Among Us/FusionCore ausentes ou APIs exclusivas do Windows.\\n\\n$details');
+      } else {
+        final dllSaved = await FilePicker.saveFile(
+          dialogTitle: 'Salvar DLL convertida para teste',
+          fileName: '${baseName}_Android_Converted.dll',
+          bytes: compileResponse.bodyBytes,
+          mimeType: 'application/octet-stream',
+        );
+        if (!mounted) return;
+        setState(() => _compileResult = dllSaved == null
+            ? 'DLL compilada, mas você cancelou o salvamento.'
+            : 'DLL gerada e salva! Atenção: compilação bem-sucedida não comprova compatibilidade com o jogo; teste em ambiente seguro.');
+      }
     } on FunctionException catch (error) {
       if (!mounted) return;
       final details = error.details;
@@ -408,6 +485,10 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
               if (_decompileSaved != null) ...[
                 const SizedBox(height: 9),
                 _resultCard(title: 'Resultado do ILSpy', child: Text(_decompileSaved!, style: const TextStyle(color: Colors.white70))),
+              ],
+              if (_compileResult != null) ...[
+                const SizedBox(height: 9),
+                _resultCard(title: 'Conversão e compilação Android', child: SelectableText(_compileResult!, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.4))),
               ],
             ],
             const SizedBox(height: 14),
