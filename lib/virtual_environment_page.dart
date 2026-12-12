@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
-  const VirtualEnvironmentPage({super.key});
+  final String profileName;
+  final List<String> selectedMods;
+  const VirtualEnvironmentPage({super.key, this.profileName = 'Perfil', this.selectedMods = const []});
   @override
   State<VirtualEnvironmentPage> createState() => _VirtualEnvironmentPageState();
 }
@@ -64,7 +66,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                   children: [
                     Row(children: [
                       IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back, color: white)),
-                      const Expanded(child: Text('UserMods Clone', style: TextStyle(color: white, fontSize: 19, fontWeight: FontWeight.w900))),
+                      Expanded(child: Text('UserMods • ${widget.profileName}', style: const TextStyle(color: white, fontSize: 19, fontWeight: FontWeight.w900))),
                       const Icon(Icons.layers_rounded, color: white),
                     ]),
                     const Spacer(),
@@ -76,7 +78,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     const SizedBox(height: 12),
                     const Text('EoUserLoader', style: TextStyle(color: white, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1)),
                     const SizedBox(height: 5),
-                    const Text('Preparando sua cópia virtual do Among Us', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+                    Text('Perfil: ${widget.profileName} • Mods: ${widget.selectedMods.isEmpty ? 'Nenhum' : widget.selectedMods.join(', ')}', textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
                     const Spacer(),
                     const Text('PRÉVIA VISUAL • NÃO INICIA O JOGO REAL', style: TextStyle(color: Colors.white38, fontSize: 8, letterSpacing: .7)),
                   ],
