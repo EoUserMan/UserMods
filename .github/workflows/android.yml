@@ -55,6 +55,27 @@ jobs:
             grep -qxF "$setting" "$props" || echo "$setting" >> "$props"
           done
 
+      - name: Build Dobby for ARM32
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          if [ ! -d "$NDK" ]; then
+            yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+            "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          git clone https://github.com/jmpews/Dobby.git tool/fusioncore/.cache/Dobby --no-checkout
+          git -C tool/fusioncore/.cache/Dobby checkout --detach 5dfc8546954ce3b3198132ab13fddb89ee92cdd7
+          cmake -S tool/fusioncore/.cache/Dobby -B tool/fusioncore/.cache/Dobby/build-arm32 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-21 \
+            -DCMAKE_BUILD_TYPE=Release -DDOBBY_DEBUG=OFF \
+            -DPlugin.SymbolResolver=OFF -DDOBBY_BUILD_EXAMPLE=OFF -DDOBBY_BUILD_TEST=OFF
+          cmake --build tool/fusioncore/.cache/Dobby/build-arm32 --target dobby --parallel 2
+          mkdir -p tool/fusioncore/.cache/armeabi-v7a
+          test -s tool/fusioncore/.cache/Dobby/build-arm32/libdobby.so
+          cp tool/fusioncore/.cache/Dobby/build-arm32/libdobby.so tool/fusioncore/.cache/armeabi-v7a/libdobby.so
+
       - name: Integrate FusionCore release dependencies
         shell: bash
         env:
@@ -180,7 +201,7 @@ jobs:
         run: flutter test
 
       - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release
 
       - name: Name versioned APK
         shell: bash
