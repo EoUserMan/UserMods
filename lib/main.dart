@@ -68,29 +68,94 @@ class _UserModsShellState extends State<UserModsShell> {
   Widget build(BuildContext context) {
     final pages = [
       const ProfilesPage(),
-      ModsPage(),
+      const ModsPage(),
       const OptimizationPage(),
       HomePage(onOpenMods: () => setState(() => selectedTab = 1)),
     ];
 
-    return Scaffold(
-      body: SafeArea(
-        child: IndexedStack(index: selectedTab, children: pages),
-      ),
-      bottomNavigationBar: NavigationBar(
-        height: 68,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        backgroundColor: const Color(0xFF080808),
-        indicatorColor: Colors.white.withValues(alpha: 0.16),
-        selectedIndex: selectedTab,
-        onDestinationSelected: (index) => setState(() => selectedTab = index),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
-          NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
-          NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isTablet = constraints.maxWidth >= 800;
+        final content = IndexedStack(index: selectedTab, children: pages);
+
+        if (!isTablet) {
+          return Scaffold(
+            body: SafeArea(child: content),
+            bottomNavigationBar: NavigationBar(
+              height: 68,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              backgroundColor: const Color(0xFF080808),
+              indicatorColor: Colors.white.withValues(alpha: 0.16),
+              selectedIndex: selectedTab,
+              onDestinationSelected: (index) => setState(() => selectedTab = index),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
+                NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
+                NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: SafeArea(
+            child: Row(
+              children: [
+                Container(
+                  width: 88,
+                  color: const Color(0xFF080808),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 18),
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.extension_rounded, color: Colors.black, size: 26),
+                      ),
+                      const SizedBox(height: 22),
+                      Expanded(
+                        child: NavigationRail(
+                          backgroundColor: const Color(0xFF080808),
+                          selectedIndex: selectedTab,
+                          onDestinationSelected: (index) => setState(() => selectedTab = index),
+                          labelType: NavigationRailLabelType.all,
+                          minWidth: 76,
+                          groupAlignment: -0.75,
+                          selectedIconTheme: const IconThemeData(color: Colors.white, size: 23),
+                          unselectedIconTheme: const IconThemeData(color: Colors.white54, size: 22),
+                          selectedLabelTextStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                          unselectedLabelTextStyle: const TextStyle(color: Colors.white54, fontSize: 10),
+                          destinations: const [
+                            NavigationRailDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: Text('Perfis')),
+                            NavigationRailDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: Text('Mods')),
+                            NavigationRailDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: Text('Optimizar')),
+                            NavigationRailDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: Text('Início')),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1, thickness: 1, color: Color(0xFF242424)),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1500),
+                      child: content,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
