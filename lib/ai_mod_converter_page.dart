@@ -271,7 +271,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       );
       compileRequest.headers.addAll({
         'Authorization': 'Bearer ${session.accessToken}',
-        'apikey': 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX5',
+        'apikey': 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
       });
       compileRequest.files.add(http.MultipartFile.fromBytes(
         'sources', sourceZip, filename: 'converted-source.zip',
