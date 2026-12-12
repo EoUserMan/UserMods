@@ -3,6 +3,8 @@ package com.eouser.usermods
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.app.ActivityManager
+import android.os.StatFs
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -66,6 +68,28 @@ class MainActivity : FlutterActivity() {
                             }
                         } catch (error: Exception) {
                             result.error("GAME_LAUNCH_FAILED", error.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.eouser.usermods/device")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "deviceStats" -> {
+                        try {
+                            val memory = ActivityManager.MemoryInfo()
+                            (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+                            val storage = StatFs(filesDir.absolutePath)
+                            result.success(mapOf(
+                                "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                                "androidVersion" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                                "availableRamMb" to (memory.availMem / (1024 * 1024)),
+                                "totalRamMb" to (memory.totalMem / (1024 * 1024)),
+                                "freeStorage" to android.text.format.Formatter.formatFileSize(this, storage.availableBytes)
+                            ))
+                        } catch (error: Exception) {
+                            result.error("DEVICE_STATS_FAILED", error.message, null)
                         }
                     }
                     else -> result.notImplemented()
