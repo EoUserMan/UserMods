@@ -3,6 +3,7 @@ import 'profiles_page.dart';
 import 'account_page.dart';
 import 'supabase_account_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +12,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  userModsReduceAnimations.value = preferences.getBool('optimization_reduce_animations') ?? false;
   await Supabase.initialize(
     url: 'https://hgfegckrukgzrlluoqnp.supabase.co',
     publishableKey: 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
@@ -23,6 +26,7 @@ const Color panel = Color(0xFF111111);
 const Color panelLight = Color(0xFF202020);
 const Color violet = Color(0xFFFFFFFF);
 const Color cyan = Color(0xFFE5E5E5);
+final ValueNotifier<bool> userModsReduceAnimations = ValueNotifier<bool>(false);
 
 class UserModsApp extends StatelessWidget {
   const UserModsApp({super.key});
@@ -42,6 +46,14 @@ class UserModsApp extends StatelessWidget {
         ),
         useMaterial3: true,
         fontFamily: 'Roboto',
+      ),
+      builder: (context, child) => ValueListenableBuilder<bool>(
+        valueListenable: userModsReduceAnimations,
+        child: child,
+        builder: (context, reduce, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: const UserModsShell(),
     );
@@ -547,76 +559,138 @@ class _ImportPageState extends State<ImportPage> {
 
 class OptimizationPage extends StatefulWidget {
   const OptimizationPage({super.key});
-
   @override
   State<OptimizationPage> createState() => _OptimizationPageState();
 }
 
 class _OptimizationPageState extends State<OptimizationPage> {
-  final Map<String, bool> enabled = {
-    'Animações reduzidas no app': false,
-    'Atualizações em segundo plano': false,
-    'Alertas de manutenção': true,
-  };
+  static const _channel = MethodChannel('com.eouser.usermods/device');
+  bool _loading = true, _clearing = false, _reduceAnimations = false;
+  Map<String, dynamic> _stats = {};
+  String? _error;
 
   @override
-  Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PageTitle(title: 'Optimization', subtitle: 'Ferramentas e ajustes de desempenho.'),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF173B49), Color(0xFF20234A)]),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.speed_rounded, color: cyan, size: 38),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Central de otimização', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                      SizedBox(height: 4),
-                      Text('Ajustes seguros do próprio aplicativo.', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-          const SectionHeading(title: 'Ajustes disponíveis'),
-          const SizedBox(height: 8),
-          ...enabled.keys.map((label) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: cyan,
-                title: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                  label == 'Animações reduzidas no app'
-                      ? 'Reduz efeitos visuais dentro do UserMods.'
-                      : label == 'Atualizações em segundo plano'
-                          ? 'Preferência para futuras verificações automáticas.'
-                          : 'Lembretes sobre atualizações e manutenção.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: .52), fontSize: 11),
-                ),
-                value: enabled[label]!,
-                onChanged: (value) => setState(() => enabled[label] = value),
-              )),
-          const SizedBox(height: 12),
-          const InfoNote(
-            icon: Icons.shield_outlined,
-            text: 'No Android, o UserMods não promete aumentar FPS nem limpar a memória de outros apps. Otimizações avançadas dependerão de recursos reais e das permissões permitidas pelo sistema.',
-          ),
-        ],
-      ),
-    );
+  void initState() {
+    super.initState();
+    _reduceAnimations = userModsReduceAnimations.value;
+    _refresh();
   }
+
+  Future<void> _refresh() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      if (!Platform.isAndroid) {
+        setState(() { _stats = {'model': Platform.localHostname, 'androidVersion': Platform.operatingSystem}; _loading = false; });
+        return;
+      }
+      final result = await _channel.invokeMapMethod<String, dynamic>('deviceStats');
+      if (!mounted) return;
+      setState(() { _stats = result ?? {}; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _setAnimations(bool value) async {
+    setState(() => _reduceAnimations = value);
+    userModsReduceAnimations.value = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('optimization_reduce_animations', value);
+  }
+
+  Future<void> _clearCache() async {
+    if (_clearing) return;
+    setState(() => _clearing = true);
+    try {
+      final directory = await getTemporaryDirectory();
+      var removed = 0;
+      if (await directory.exists()) {
+        await for (final item in directory.list(followLinks: false)) {
+          try { await item.delete(recursive: true); removed++; } catch (_) {}
+        }
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$removed item(ns) temporário(s) removido(s).')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Falha ao limpar cache: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
+  String _gb(dynamic mb) => mb is num ? '${(mb / 1024).toStringAsFixed(1)} GB' : '—';
+
+  @override
+  Widget build(BuildContext context) => AppPage(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const PageTitle(title: 'Optimizar', subtitle: 'Diagnóstico e manutenção segura do UserMods.'),
+      const SizedBox(height: 20),
+      Container(
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.memory_rounded, size: 25),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Diagnóstico do aparelho', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _loading ? null : _refresh, icon: const Icon(Icons.refresh), tooltip: 'Atualizar'),
+          ]),
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: Colors.white)))
+          else if (_error != null) Text(_error!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11))
+          else ...[
+            _row('Dispositivo', _stats['model']?.toString() ?? '—'),
+            _row('Sistema', _stats['androidVersion']?.toString() ?? '—'),
+            _row('RAM disponível / total', '${_gb(_stats['availableRamMb'])} / ${_gb(_stats['totalRamMb'])}'),
+            _row('Armazenamento livre', _stats['freeStorage']?.toString() ?? '—'),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 20),
+      const SectionHeading(title: 'Ajustes do aplicativo'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        activeColor: Colors.white,
+        title: const Text('Reduzir animações', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        subtitle: const Text('Solicita que as telas do UserMods reduzam efeitos animados.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+        value: _reduceAnimations,
+        onChanged: _setAnimations,
+      ),
+      const SizedBox(height: 14),
+      const SectionHeading(title: 'Manutenção'),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Limpar arquivos temporários', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          const Text('Remove somente arquivos temporários privados do UserMods. Perfis, mods importados e dados do Among Us são preservados.', style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.4)),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: _clearing ? null : _clearCache,
+            icon: _clearing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cleaning_services_outlined),
+            label: Text(_clearing ? 'Limpando...' : 'Limpar cache temporário'),
+          )),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      const InfoNote(icon: Icons.shield_outlined, text: 'O UserMods não encerra outros aplicativos nem promete aumentar FPS. O diagnóstico consulta apenas dados disponibilizados pelo Android.'),
+    ],
+  ));
+
+  Widget _row(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11))),
+      const SizedBox(width: 10),
+      Flexible(child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+    ]),
+  );
 }
 
 class SettingsPage extends StatelessWidget {
