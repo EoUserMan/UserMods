@@ -34,7 +34,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tool/fusioncore/.cache
-          key: ${{ runner.os }}-fusioncore-v1
+          key: ${{ runner.os }}-fusioncore-v2-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-fusioncore-v2-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -59,22 +61,63 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
-          if [ ! -d "$NDK" ]; then
-            yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-            "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK root was not provided by the runner."
+            exit 1
           fi
-          git clone https://github.com/jmpews/Dobby.git tool/fusioncore/.cache/Dobby --no-checkout
-          git -C tool/fusioncore/.cache/Dobby checkout --detach 5dfc8546954ce3b3198132ab13fddb89ee92cdd7
-          cmake -S tool/fusioncore/.cache/Dobby -B tool/fusioncore/.cache/Dobby/build-arm32 \
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager was not found at $SDKMANAGER."
+            exit 1
+          fi
+
+          NDK="$SDK_ROOT/ndk/27.2.12479018"
+          CMAKE="$SDK_ROOT/cmake/3.22.1"
+          if [[ ! -d "$NDK" || ! -d "$CMAKE" ]]; then
+            # sdkmanager closes stdin after accepting all licenses. Disable
+            # pipefail only for this pipeline so 'yes' SIGPIPE is not treated
+            # as a failed Android SDK installation.
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          if [[ ! -f "$NDK/build/cmake/android.toolchain.cmake" || ! -x "$CMAKE/bin/cmake" ]]; then
+            echo "::error::NDK 27.2.12479018 or CMake 3.22.1 is incomplete."
+            exit 1
+          fi
+
+          DOBBY_DIR="tool/fusioncore/.cache/Dobby"
+          DOBBY_REV="5dfc8546954ce3b3198132ab13fddb89ee92cdd7"
+          mkdir -p tool/fusioncore/.cache
+          if [[ -d "$DOBBY_DIR/.git" ]]; then
+            if ! git -C "$DOBBY_DIR" cat-file -e "$DOBBY_REV^{commit}" 2>/dev/null; then
+              git -C "$DOBBY_DIR" fetch --depth=1 origin "$DOBBY_REV"
+            fi
+          else
+            rm -rf "$DOBBY_DIR"
+            git clone https://github.com/jmpews/Dobby.git "$DOBBY_DIR" --no-checkout
+          fi
+          git -C "$DOBBY_DIR" checkout --detach "$DOBBY_REV"
+
+          cmake -S "$DOBBY_DIR" -B "$DOBBY_DIR/build-arm32" \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-21 \
             -DCMAKE_BUILD_TYPE=Release -DDOBBY_DEBUG=OFF \
             -DPlugin.SymbolResolver=OFF -DDOBBY_BUILD_EXAMPLE=OFF -DDOBBY_BUILD_TEST=OFF
-          cmake --build tool/fusioncore/.cache/Dobby/build-arm32 --target dobby --parallel 2
+          cmake --build "$DOBBY_DIR/build-arm32" --target dobby --parallel 2
+
+          DOBBY_LIBRARY="$(find "$DOBBY_DIR/build-arm32" -type f -name libdobby.so -print -quit)"
+          if [[ -z "$DOBBY_LIBRARY" || ! -s "$DOBBY_LIBRARY" ]]; then
+            echo "::error::Dobby ARM32 build completed without producing libdobby.so."
+            find "$DOBBY_DIR/build-arm32" -maxdepth 4 -type f | sort | head -80
+            exit 1
+          fi
           mkdir -p tool/fusioncore/.cache/armeabi-v7a
-          test -s tool/fusioncore/.cache/Dobby/build-arm32/libdobby.so
-          cp tool/fusioncore/.cache/Dobby/build-arm32/libdobby.so tool/fusioncore/.cache/armeabi-v7a/libdobby.so
+          cp "$DOBBY_LIBRARY" tool/fusioncore/.cache/armeabi-v7a/libdobby.so
+          file tool/fusioncore/.cache/armeabi-v7a/libdobby.so
 
       - name: Integrate FusionCore release dependencies
         shell: bash

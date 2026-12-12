@@ -9,7 +9,7 @@ Deno.serve(async (req: Request) => {
   const expectedId = Deno.env.get("OWNER_ID");
   const expectedPassword = Deno.env.get("OWNER_MASTER_PASSWORD");
   if (!url || !serviceKey || !expectedId || !expectedPassword) return Response.json({ error: "Owner verification is not configured." }, { status: 503, headers: cors });
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return Response.json({ error: "Sign in first." }, { status: 401, headers: cors });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const { data: { user }, error: userError } = await admin.auth.getUser(token);

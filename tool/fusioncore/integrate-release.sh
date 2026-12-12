@@ -8,22 +8,53 @@ CACHE_ROOT="tool/fusioncore/.cache"
 ZIP="$CACHE_ROOT/$ASSET"
 EXTRACTED="$CACHE_ROOT/extracted"
 mkdir -p "$CACHE_ROOT"
+fail() {
+  echo "::error::$*" >&2
+  exit 1
+}
+
 if [ ! -s "$ZIP" ]; then
-  gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$CACHE_ROOT"
+  gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$CACHE_ROOT" \
+    || fail "Could not download $ASSET from release $TAG."
 fi
-if [ ! -f "$EXTRACTED/FusionCore-main/fusionApp/src/main/java/dev/allofus/fusioncore/BootstrapActivity.java" ]; then
+if ! unzip -tq "$ZIP" >/dev/null 2>&1; then
+  echo "::warning::Cached FusionCore archive is invalid; downloading it again."
+  rm -f "$ZIP"
+  gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --dir "$CACHE_ROOT" --clobber \
+    || fail "Could not re-download $ASSET from release $TAG."
+  unzip -tq "$ZIP" >/dev/null 2>&1 || fail "Downloaded FusionCore archive is not a valid ZIP."
+fi
+
+SOURCE_ROOT="$EXTRACTED/FusionCore-main/fusionApp/src/main"
+has_required_release_files() {
+  local rel
+  for rel in \
+    "java/dev/allofus/fusioncore/BootstrapActivity.java" \
+    "jni/CMakeLists.txt" \
+    "assets/BepInEx-arm64.zip" \
+    "jniLibs/arm64-v8a/libdobby.so" \
+    "assets/dotnet-arm64.zip" \
+    "assets/il2cpp2mono-arm64.zip"; do
+    [[ -s "$SOURCE_ROOT/$rel" ]] || return 1
+  done
+}
+if ! has_required_release_files; then
   rm -rf "$EXTRACTED"
   mkdir -p "$EXTRACTED"
-  unzip -q "$ZIP" -d "$EXTRACTED"
+  unzip -q "$ZIP" -d "$EXTRACTED" || fail "Could not extract $ASSET."
 fi
+
 SRC="$EXTRACTED/FusionCore-main/fusionApp/src/main"
-test -f "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
-test -f "$SRC/jni/CMakeLists.txt"
-test -f "$SRC/assets/BepInEx-arm64.zip"
-test -f "$SRC/jniLibs/arm64-v8a/libdobby.so"
-test -s "tool/fusioncore/.cache/armeabi-v7a/libdobby.so"
-test -f "$SRC/assets/dotnet-arm64.zip"
-test -f "$SRC/assets/il2cpp2mono-arm64.zip"
+require_file() {
+  [[ -s "$1" ]] || fail "Required FusionCore file is missing or empty: $1"
+}
+require_file "$SRC/java/dev/allofus/fusioncore/BootstrapActivity.java"
+require_file "$SRC/jni/CMakeLists.txt"
+require_file "$SRC/assets/BepInEx-arm64.zip"
+require_file "$SRC/jniLibs/arm64-v8a/libdobby.so"
+require_file "tool/fusioncore/.cache/armeabi-v7a/libdobby.so"
+require_file "$SRC/assets/dotnet-arm64.zip"
+require_file "$SRC/assets/il2cpp2mono-arm64.zip"
 
 APP="android/app"
 MAIN="$APP/src/main"
@@ -54,6 +85,9 @@ PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
+# The upstream archive currently ships no ARM32 directory; create it before
+# copying the ARM32 Dobby library so FusionCore's CMake imported target exists.
+mkdir -p "$SRC/jniLibs/armeabi-v7a"
 cp "tool/fusioncore/.cache/armeabi-v7a/libdobby.so" "$SRC/jniLibs/armeabi-v7a/libdobby.so"
 cp "tool/fusioncore/.cache/armeabi-v7a/libdobby.so" "$MAIN/jniLibs/armeabi-v7a/libdobby.so"
 cp "$SRC/proto/"*.proto "$MAIN/proto/"
