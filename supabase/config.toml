@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.ai-mod-analyze]
 verify_jwt = true
+
+[functions.ai-mod-compile]
+verify_jwt = true
