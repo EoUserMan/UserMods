@@ -231,14 +231,19 @@ if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
         }
     }''', 1)
 
-# Always restrict the app to the ABI actually shipped by FusionCore.
-# The CMake path may already exist in a generated Gradle file, so ABI
-# filtering must not be conditional on inserting the CMake configuration.
-if 'abiFilters' not in s:
+# Force the generated Flutter app to build only the ABI shipped by
+# FusionCore. Clear any ABI filters supplied by Flutter before adding ARM64;
+# using += alone can leave armeabi-v7a enabled and trigger a missing libdobby.so.
+arm64_block = '''        ndk {
+            abiFilters.clear()
+            abiFilters.add("arm64-v8a")
+        }'''
+s = s.replace('        ndk { abiFilters += listOf("arm64-v8a") }', arm64_block)
+if 'abiFilters.clear()' not in s:
     marker = 'defaultConfig {'
     if marker not in s:
         raise SystemExit("Could not find defaultConfig to restrict Android ABIs")
-    s = s.replace(marker, marker + nl + '        ndk { abiFilters += listOf("arm64-v8a") }', 1)
+    s = s.replace(marker, marker + nl + arm64_block, 1)
 if 'protobuf {' not in s:
     s += '''
 \nprotobuf {
