@@ -348,9 +348,10 @@ class _ModsPageState extends State<ModsPage> {
     if (_picking) return;
     setState(() => _picking = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.any,
         allowMultiple: true,
+        withData: true,
       );
       final files = result?.files ?? <PlatformFile>[];
       if (files.isEmpty) return;
@@ -377,11 +378,13 @@ class _ModsPageState extends State<ModsPage> {
       for (final picked in selected) {
         try {
           final sourcePath = picked.path;
-          if (sourcePath == null || sourcePath.isEmpty) {
-            failures.add('${picked.name}: o Android não forneceu o caminho do arquivo');
+          final bytes = picked.bytes ?? (sourcePath != null && sourcePath.isNotEmpty
+              ? await File(sourcePath).readAsBytes()
+              : null);
+          if (bytes == null) {
+            failures.add('${picked.name}: o Android não forneceu os dados do arquivo');
             continue;
           }
-          final bytes = await File(sourcePath).readAsBytes();
           if (bytes.isEmpty) {
             failures.add('${picked.name}: arquivo vazio ou inacessível');
             continue;
