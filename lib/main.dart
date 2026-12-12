@@ -1072,39 +1072,68 @@ class _ProfilePageState extends State<ProfilePage> {
             ]),
           ),
           const SizedBox(height: 22),
-          const SectionHeading(title: 'Solicitar tag CC'),
-          const SizedBox(height: 7),
-          Text('Preencha os dados para solicitar uma análise como criador de conteúdo.', style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12, height: 1.45)),
-          const SizedBox(height: 14),
-          Form(key: _formKey, child: Column(children: [
-            _profileField(controller: _friendId, label: 'Friend ID', hint: 'Seu Friend Code do Among Us', icon: Icons.tag_rounded),
-            const SizedBox(height: 11),
-            _profileField(controller: _channel, label: 'Nome do canal', hint: 'Nome do seu canal ou perfil', icon: Icons.account_circle_outlined),
-            const SizedBox(height: 11),
-            DropdownButtonFormField<String>(
-              value: _platform,
-              decoration: _fieldDecoration('Plataforma', Icons.video_library_outlined),
-              items: const ['YouTube'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-              onChanged: (value) => setState(() => _platform = value ?? 'YouTube'),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111111),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: .12)),
             ),
-            const SizedBox(height: 11),
-            _profileField(controller: _subscribers, label: 'Inscritos no YouTube', hint: 'Mínimo: 1000', icon: Icons.people_alt_outlined, keyboardType: TextInputType.number),
-            const SizedBox(height: 11),
-            _profileField(controller: _channelUrl, label: 'Link do canal', hint: 'https://...', icon: Icons.link_rounded, keyboardType: TextInputType.url),
-            const SizedBox(height: 11),
-            _profileField(controller: _reason, label: 'Por que deseja a tag CC?', hint: 'Conte um pouco sobre seu conteúdo', icon: Icons.edit_note_rounded, maxLines: 3),
-            const SizedBox(height: 15),
-            SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: _submitRequest,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('Enviar solicitação'),
-              style: FilledButton.styleFrom(backgroundColor: violet, padding: const EdgeInsets.symmetric(vertical: 14)),
-            )),
-            if (_sent) ...[
-              const SizedBox(height: 10),
-              const InfoNote(icon: Icons.info_outline_rounded, text: 'Sua solicitação foi enviada ao Supabase e ficará aguardando análise da equipe.'),
-            ],
-          ])),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.video_camera_front_outlined)),
+                const SizedBox(width: 11),
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SOLICITAR TAG CC', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: .7)),
+                  Text('Análise de criador de conteúdo', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                ])),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(20)), child: const Text('YouTube', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+              ]),
+              const SizedBox(height: 12),
+              const Text('Preencha os dados do seu canal. A equipe vai revisar sua solicitação e atualizar o status por aqui.', style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),
+              const SizedBox(height: 16),
+              Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('IDENTIFICAÇÃO', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                const SizedBox(height: 9),
+                _profileField(controller: _friendId, label: 'Friend ID', hint: 'Seu Friend Code do Among Us', icon: Icons.tag_rounded),
+                const SizedBox(height: 10),
+                _profileField(controller: _channel, label: 'Nome do canal', hint: 'Como seu canal aparece no YouTube', icon: Icons.account_circle_outlined),
+                const SizedBox(height: 16),
+                const Text('DADOS DO CANAL', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                const SizedBox(height: 9),
+                LayoutBuilder(builder: (context, constraints) {
+                  final wide = constraints.maxWidth > 520;
+                  final platform = DropdownButtonFormField<String>(
+                    value: _platform,
+                    decoration: _fieldDecoration('Plataforma', Icons.video_library_outlined),
+                    items: const ['YouTube'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                    onChanged: (value) => setState(() => _platform = value ?? 'YouTube'),
+                  );
+                  final subscribers = _profileField(controller: _subscribers, label: 'Inscritos', hint: 'Mínimo: 1.000', icon: Icons.people_alt_outlined, keyboardType: TextInputType.number);
+                  if (wide) return Row(children: [Expanded(child: platform), const SizedBox(width: 10), Expanded(child: subscribers)]);
+                  return Column(children: [platform, const SizedBox(height: 10), subscribers]);
+                }),
+                const SizedBox(height: 10),
+                _profileField(controller: _channelUrl, label: 'Link do canal', hint: 'https://youtube.com/@seucanal', icon: Icons.link_rounded, keyboardType: TextInputType.url),
+                const SizedBox(height: 16),
+                const Text('SOBRE SEU CONTEÚDO', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                const SizedBox(height: 9),
+                _profileField(controller: _reason, label: 'Por que deseja a tag CC?', hint: 'Conte sobre seus vídeos, frequência e comunidade...', icon: Icons.edit_note_rounded, maxLines: 4),
+                const SizedBox(height: 14),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _sent ? null : _submitRequest,
+                  icon: Icon(_sent ? Icons.check_circle_outline : Icons.send_rounded, size: 18),
+                  label: Text(_sent ? 'Solicitação enviada' : 'Enviar para análise'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF80D5E2), foregroundColor: const Color(0xFF06252A), padding: const EdgeInsets.symmetric(vertical: 15)),
+                )),
+                if (_sent) ...[
+                  const SizedBox(height: 10),
+                  const Text('Sua solicitação foi enviada e está aguardando análise.', style: TextStyle(color: Colors.greenAccent, fontSize: 11)),
+                ],
+              ])),
+            ]),
+          ),
           const SizedBox(height: 18),
           const InfoNote(icon: Icons.verified_user_outlined, text: 'O selo e as tags oficiais só podem ser concedidos pela equipe autorizada. O status da solicitação será controlado pelo servidor.'),
         ],
