@@ -204,6 +204,17 @@ class _AccountPageState extends State<AccountPage> {
     return '$h:$m:$s';
   }
 
+  String _formatExpiry(DateTime value) {
+    final local = value.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final year = local.year.toString();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    final second = local.second.toString().padLeft(2, '0');
+    return '$day/$month/$year às $hour:$minute:$second';
+  }
+
   @override
   void dispose() {
     _ticker?.cancel();
@@ -268,8 +279,11 @@ class _AccountPageState extends State<AccountPage> {
                   Text(_message, textAlign: TextAlign.center),
                   if (_expiresAt != null) ...[
                     const SizedBox(height: 8),
-                    Text('Expira em: \${_expiresAt!.toLocal()}',
-                      style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      'Expira em: ' + _formatExpiry(_expiresAt!),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ],
               ),
