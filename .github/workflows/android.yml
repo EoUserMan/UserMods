@@ -16,6 +16,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Cache Gradle and Dart dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.pub-cache
+          key: ${{ runner.os }}-android-deps-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-android-deps-
+
+      - name: Cache FusionCore release archive
+        uses: actions/cache@v4
+        with:
+          path: tool/fusioncore/.cache
+          key: ${{ runner.os }}-fusioncore-v1
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -24,6 +41,16 @@ jobs:
 
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
+
+      - name: Enable Gradle build optimizations
+        shell: bash
+        run: |
+          set -euo pipefail
+          props="android/gradle.properties"
+          touch "$props"
+          for setting in "org.gradle.caching=true" "org.gradle.parallel=true" "org.gradle.configureondemand=true" "kotlin.incremental=true"; do
+            grep -qxF "$setting" "$props" || echo "$setting" >> "$props"
+          done
 
       - name: Integrate FusionCore release dependencies
         shell: bash
