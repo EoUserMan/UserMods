@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
@@ -18,7 +15,6 @@ class VirtualEnvironmentPage extends StatefulWidget {
 }
 
 class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
-  static const _gameChannel = MethodChannel('com.eouser.usermods/amongus');
   bool _starting = false;
   bool? _installed;
   String _status = 'Pronto para verificar e iniciar o Among Us.';
