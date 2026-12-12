@@ -177,7 +177,7 @@ class _AccountPageState extends State<AccountPage> {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Faça o Merge Google no site da Innersloth. Depois você pode copiar o link e colar aqui, ou usar Compartilhar no navegador e escolher UserMods.',
+            'Entre pelo site da Innersloth. Você pode compartilhar o link diretamente com UserMods ou copiar o link no site e colar manualmente aqui.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
@@ -193,11 +193,30 @@ class _AccountPageState extends State<AccountPage> {
             maxLines: 4,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              labelText: 'Link copiado ou compartilhado',
-              hintText: 'Cole o link ou compartilhe o site com UserMods...',
+              labelText: 'Link de login da Innersloth',
+              hintText: 'Cole aqui o link copiado do site...',
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final data = await Clipboard.getData(Clipboard.kTextPlain);
+              final value = data?.text?.trim() ?? '';
+              if (value.isEmpty) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('A área de transferência não contém um link.')),
+                );
+                return;
+              }
+              setState(() {
+                _linkController.text = value;
+                _message = 'Link colado. Toque em confirmar para analisar o prazo.';
+              });
+            },
+            icon: const Icon(Icons.content_paste_rounded),
+            label: const Text('Colar link copiado'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _registerLink,
             icon: const Icon(Icons.timer_outlined),
@@ -234,7 +253,7 @@ class _AccountPageState extends State<AccountPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Fluxo de entrada: Merge Google → escolher conta → copiar o link e colar aqui; OU Merge Google → escolher conta → Compartilhar → UserMods. O Android agora encaminha links compartilhados para este campo. Ainda precisamos identificar o formato exato do link/sessão usado pelo Starlight para validar a conta e sincronizar o cronômetro; ler exp sozinho não autentica nem renova a sessão.',
+            'Dois jeitos de enviar o mesmo retorno do site: (1) Compartilhar → UserMods; (2) copiar o link no navegador, voltar aqui e tocar em Colar link copiado. O cronômetro de 1 hora é apenas um lembrete: analisar o parâmetro exp não autentica nem renova a sessão.',
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
