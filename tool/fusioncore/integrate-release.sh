@@ -46,6 +46,7 @@ for path in root.rglob("*.java"):
         lines.insert(package_index + 1, "")
         lines.insert(package_index + 2, "import com.eouser.usermods.R;")
         path.write_text(chr(10).join(lines) + chr(10))
+PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
