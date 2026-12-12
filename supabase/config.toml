@@ -1,0 +1,7 @@
+project_id = "hgfegckrukgzrlluoqnp"
+
+[functions.ai-mod-decompile]
+verify_jwt = true
+
+[functions.ai-mod-analyze]
+verify_jwt = true
