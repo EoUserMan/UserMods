@@ -34,9 +34,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tool/fusioncore/.cache
-          key: ${{ runner.os }}-fusioncore-v2-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
+          key: ${{ runner.os }}-fusioncore-v3-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
           restore-keys: |
-            ${{ runner.os }}-fusioncore-v2-
+            ${{ runner.os }}-fusioncore-v3-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -90,21 +90,45 @@ jobs:
           fi
 
           DOBBY_DIR="tool/fusioncore/.cache/Dobby"
-          DOBBY_REV="5dfc8546954ce3b3198132ab13fddb89ee92cdd7"
+          DOBBY_REPO="https://github.com/SoyBeanMilkx/Dobby-Android.git"
+          DOBBY_REV="8faf3b545ad7decb0b6c8fabe0aed29c096d91a4"
           mkdir -p tool/fusioncore/.cache
+
+          # Discard a cache created from the incomplete upstream snapshot.
+          # The pinned Android fork contains the ARM code-buffer and CPU headers
+          # referenced by its CMake sources.
           if [[ -d "$DOBBY_DIR/.git" ]]; then
-            if ! git -C "$DOBBY_DIR" cat-file -e "$DOBBY_REV^{commit}" 2>/dev/null; then
-              git -C "$DOBBY_DIR" fetch --depth=1 origin "$DOBBY_REV"
+            CURRENT_REMOTE="$(git -C "$DOBBY_DIR" remote get-url origin 2>/dev/null || true)"
+            if [[ "$CURRENT_REMOTE" != "$DOBBY_REPO" ]]; then
+              rm -rf "$DOBBY_DIR"
             fi
           else
             rm -rf "$DOBBY_DIR"
-            git clone https://github.com/jmpews/Dobby.git "$DOBBY_DIR" --no-checkout
+          fi
+          if [[ ! -d "$DOBBY_DIR/.git" ]]; then
+            git clone "$DOBBY_REPO" "$DOBBY_DIR" --no-checkout
+          fi
+          if ! git -C "$DOBBY_DIR" cat-file -e "$DOBBY_REV^{commit}" 2>/dev/null; then
+            git -C "$DOBBY_DIR" fetch --depth=1 origin "$DOBBY_REV"
           fi
           git -C "$DOBBY_DIR" checkout --detach "$DOBBY_REV"
 
+          # Fail early if a source archive is incomplete instead of spending
+          # minutes in CMake only to report cascading missing type errors.
+          for required in \
+            source/core/arch/Cpu.h \
+            source/core/arch/CpuFeature.h \
+            source/core/arch/CpuRegister.h \
+            source/MemoryAllocator/CodeBuffer/code_buffer_arm.h; do
+            if [[ ! -s "$DOBBY_DIR/$required" ]]; then
+              echo "::error::Pinned Dobby source is missing $required"
+              exit 1
+            fi
+          done
+
           cmake -S "$DOBBY_DIR" -B "$DOBBY_DIR/build-arm32" \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-21 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-19 \
             -DCMAKE_BUILD_TYPE=Release -DDOBBY_DEBUG=OFF \
             -DPlugin.SymbolResolver=OFF -DDOBBY_BUILD_EXAMPLE=OFF -DDOBBY_BUILD_TEST=OFF
           cmake --build "$DOBBY_DIR/build-arm32" --target dobby --parallel 2
