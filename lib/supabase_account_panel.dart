@@ -211,7 +211,15 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
   @override
   Widget build(BuildContext context) {
     final user = _user;
-    return Container(
+    return DefaultTextStyle.merge(
+      style: const TextStyle(
+        color: Colors.white,
+        decoration: TextDecoration.none,
+        decorationColor: Colors.transparent,
+      ),
+      child: IconTheme.merge(
+        data: const IconThemeData(color: Colors.white70),
+        child: Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -293,6 +301,8 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
           Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(11)), child: Text(_message!, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.4))),
         ],
       ]),
+        ),
+      ),
     );
   }
 }
