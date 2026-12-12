@@ -29,6 +29,24 @@ MAIN="$APP/src/main"
 mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64-v8a" "$MAIN/proto"
 
 cp -R "$SRC/java/dev/allofus/fusioncore/." "$MAIN/java/dev/allofus/fusioncore/"
+
+# FusionCore Java packages are separate from the app namespace. Import the
+# app's generated R class explicitly in every copied Java source that uses R.
+python3 - "$MAIN/java/dev/allofus/fusioncore" <<'PY'
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+for path in root.rglob("*.java"):
+    source = path.read_text()
+    if "R." not in source or "import com.eouser.usermods.R;" in source:
+        continue
+    lines = source.splitlines()
+    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+    if package_index is not None:
+        lines.insert(package_index + 1, "")
+        lines.insert(package_index + 2, "import com.eouser.usermods.R;")
+        path.write_text("\\n".join(lines) + "\\n")
+
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
 cp "$SRC/proto/"*.proto "$MAIN/proto/"
@@ -120,25 +138,23 @@ if 'kotlin-parcelize' not in s:
     lines.insert(plugin_index + 1, '    id("kotlin-parcelize")' + newline)
     s = "".join(lines)
 
-if 'androidx.appcompat:appcompat' not in s:
-    s=s.replace('dependencies {', '''dependencies {
-    implementation("androidx.core:core:1.19.0")
-    implementation("androidx.annotation:annotation:1.10.0")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("com.google.protobuf:protobuf-javalite:4.35.1")''', 1)
-
-# The protobuf runtime must be added independently: appcompat may already
-# exist in the Flutter template, in which case the block above is skipped.
-if 'com.google.protobuf:protobuf-javalite' not in s:
-    marker = 'dependencies {'
-    dependency_line = '    implementation("com.google.protobuf:protobuf-javalite:4.35.1")'
-    if marker in s:
-        s = s.replace(marker, marker + '\n' + dependency_line, 1)
-    else:
-        # Generated Flutter templates may not define an app dependencies block.
-        s += '\ndependencies {\n' + dependency_line + '\n}\n'
+# Add each Android dependency independently. Do not gate Material or
+# AppCompat on whether a different dependency happens to be present.
+dependency_lines = [
+    '    implementation("androidx.core:core:1.15.0")',
+    '    implementation("androidx.annotation:annotation:1.9.1")',
+    '    implementation("androidx.appcompat:appcompat:1.7.0")',
+    '    implementation("androidx.coordinatorlayout:coordinatorlayout:1.2.0")',
+    '    implementation("com.google.android.material:material:1.12.0")',
+    '    implementation("com.google.protobuf:protobuf-javalite:4.35.1")',
+]
+if 'dependencies {' not in s:
+    s += '\\ndependencies {\\n' + '\\n'.join(dependency_lines) + '\\n}\\n'
+else:
+    for dependency in dependency_lines:
+        coordinate = dependency.split('"')[1]
+        if coordinate not in s:
+            s = s.replace('dependencies {', 'dependencies {\\n' + dependency, 1)
 
 if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     s=s.replace('android {', '''android {
