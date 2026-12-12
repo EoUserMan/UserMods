@@ -127,7 +127,19 @@ if 'androidx.appcompat:appcompat' not in s:
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
     implementation("com.google.android.material:material:1.14.0")
-    implementation("com.google.protobuf:protobuf-javalite:4.36.1")''', 1)
+    implementation("com.google.protobuf:protobuf-javalite:4.35.1")''', 1)
+
+# The protobuf runtime must be added independently: appcompat may already
+# exist in the Flutter template, in which case the block above is skipped.
+if 'com.google.protobuf:protobuf-javalite' not in s:
+    marker = 'dependencies {'
+    if marker not in s:
+        raise SystemExit("Could not find dependencies block for protobuf runtime")
+    s = s.replace(
+        marker,
+        marker + '\n    implementation("com.google.protobuf:protobuf-javalite:4.35.1")',
+        1,
+    )
 if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     s=s.replace('android {', '''android {
     buildFeatures { prefab = true; buildConfig = true }
