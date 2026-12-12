@@ -57,7 +57,7 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      if (bytes == null || bytes.isEmpty) {
+      if (bytes.isEmpty) {
         throw Exception('Não foi possível ler os bytes da DLL selecionada.');
       }
       if (bytes.length > 32 * 1024 * 1024) {
@@ -313,6 +313,28 @@ class _AiModConverterPageState extends State<AiModConverterPage> {
             if (_dllInspection != null) ...[
               const SizedBox(height: 10),
               _dllInspectionCard(_dllInspection!),
+              if (_dllInspection!.isValidPe && _dllInspection!.isManaged) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _decompiling ? null : _decompileDll,
+                    icon: _decompiling
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                        : const Icon(Icons.code),
+                    label: Text(_decompiling ? 'Descompilando no ILSpy...' : 'Descompilar DLL com ILSpy'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  ),
+                ),
+              ],
+              if (_decompileError != null) ...[
+                const SizedBox(height: 9),
+                _resultCard(title: 'Falha na descompilação', child: Text(_decompileError!, style: const TextStyle(color: Colors.redAccent))),
+              ],
+              if (_decompileSaved != null) ...[
+                const SizedBox(height: 9),
+                _resultCard(title: 'Resultado do ILSpy', child: Text(_decompileSaved!, style: const TextStyle(color: Colors.white70))),
+              ],
             ],
             const SizedBox(height: 14),
             _field(_nameController, 'Nome do mod', 'Ex.: ComandoColor'),
