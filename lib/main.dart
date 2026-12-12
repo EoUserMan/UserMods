@@ -1,5 +1,4 @@
 import 'package:file_picker/file_picker.dart';
-import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
 import 'virtual_environment_page.dart';
