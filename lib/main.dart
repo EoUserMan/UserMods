@@ -251,10 +251,8 @@ class _ModsPageState extends State<ModsPage> {
       await folder.create(recursive: true);
       var added = 0;
       for (final picked in result) {
-        final sourcePath = picked.path;
-        if (sourcePath == null || sourcePath.isEmpty) continue;
-        final original = File(sourcePath);
-        if (!await original.exists()) continue;
+        final bytes = await picked.readAsBytes();
+        if (bytes.isEmpty) continue;
         final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
         var target = File('${folder.path}/$safeName');
         if (await target.exists()) {
@@ -263,7 +261,7 @@ class _ModsPageState extends State<ModsPage> {
           final ext = dot > 0 ? safeName.substring(dot) : '.dll';
           target = File('${folder.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$ext');
         }
-        await original.copy(target.path);
+        await target.writeAsBytes(bytes, flush: true);
         _imported.insert(0, {
           'name': picked.name,
           'path': target.path,
@@ -475,7 +473,7 @@ class _ImportPageState extends State<ImportPage> {
       );
       if (!mounted) return;
       if (result.isNotEmpty) {
-        final file = result.single;
+        final file = result.first;
         widget.onImported(file.name);
         final isDll = file.extension?.toLowerCase() == 'dll';
         ScaffoldMessenger.of(context).showSnackBar(
