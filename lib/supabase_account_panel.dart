@@ -55,7 +55,7 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
     setState(() { _busy = true; _message = null; });
     try {
       if (_showSignUp) {
-        final result = await _client.auth.signUp(email: email, password: password);
+        final result = await _client.auth.signUp(email: email, password: password, emailRedirectTo: 'usermods://login-callback/');
         if (!mounted) return;
         setState(() => _message = result.session == null
             ? 'Cadastro recebido! Abra o e-mail de confirmação e toque no link apenas uma vez. Depois volte ao UserMods e faça login.'
