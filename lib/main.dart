@@ -3,6 +3,8 @@ import 'profiles_page.dart';
 import 'account_page.dart';
 import 'virtual_environment_page.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -458,9 +460,9 @@ class BrandHeader extends StatelessWidget {
           height: 43,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            gradient: const LinearGradient(colors: [violet, cyan]),
+            gradient: const LinearGradient(colors: [Color(0xFFFFFFFF), Color(0xFF777777)]),
           ),
-          child: const Icon(Icons.extension_rounded, color: Colors.white, size: 24),
+          child: const Icon(Icons.extension_rounded, color: Colors.black, size: 24),
         ),
         const SizedBox(width: 12),
         const Column(
@@ -692,16 +694,27 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  void _submitRequest() {
+  Future<void> _submitRequest() async {
     if (!_formKey.currentState!.validate()) return;
-    final subscriberCount = int.tryParse(_subscribers.text.trim()) ?? 0;
-    if (subscriberCount < 1000) {
+    final subscriberCount = int.tryParse(_subscribers.text.trim());
+    if (subscriberCount == null || subscriberCount < 1000) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A tag CC exige pelo menos 1.000 inscritos no YouTube.')));
       return;
     }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cc_request_draft', jsonEncode({
+      'friendId': _friendId.text.trim(),
+      'channel': _channel.text.trim(),
+      'platform': _platform,
+      'subscribers': subscriberCount,
+      'channelUrl': _channelUrl.text.trim(),
+      'reason': _reason.text.trim(),
+      'savedAt': DateTime.now().toIso8601String(),
+    }));
+    if (!mounted) return;
     setState(() => _sent = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Formulário validado. O envio ao painel será conectado em uma atualização futura.')),
+      const SnackBar(content: Text('Solicitação salva neste aparelho. O envio ao painel ainda depende do servidor.')),
     );
   }
 
@@ -741,9 +754,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   ]),
                   SizedBox(height: 7),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    ProfileTag(label: 'CRIADOR', first: Color(0xFF8B6CFF), second: Color(0xFF42D9CE)),
+                    ProfileTag(label: 'CRIADOR', first: Color(0xFF555555), second: Color(0xFF222222)),
                     SizedBox(width: 6),
-                    ProfileTag(label: 'DUAS CORES', first: Color(0xFFFF8A65), second: Color(0xFFFFD54F)),
+                    ProfileTag(label: 'DUAS CORES', first: Color(0xFF777777), second: Color(0xFF333333)),
                   ]),
                 ])),
               ]),
@@ -829,7 +842,7 @@ class ProfileTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(gradient: LinearGradient(colors: [first, second]), borderRadius: BorderRadius.circular(6)),
+    decoration: BoxDecoration(color: second, border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(6)),
     child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
   );
 }
