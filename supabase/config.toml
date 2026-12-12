@@ -8,3 +8,9 @@ verify_jwt = true
 
 [functions.ai-mod-compile]
 verify_jwt = true
+
+[functions.claim-owner]
+verify_jwt = true
+
+[functions.review-cc-request]
+verify_jwt = true
