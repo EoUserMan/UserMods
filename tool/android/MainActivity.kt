@@ -105,15 +105,23 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "launch" -> {
+                        result.error("BOOTSTRAP_REQUIRED", "Inicialização direta desativada. Use o Bootstrap do FusionCore.", null)
+                    }
+                    "launchBootstrap" -> {
                         try {
-                            val intent: Intent? = packageManager.getLaunchIntentForPackage(amongUsPackage)
-                            if (intent == null) result.success(false) else {
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                startActivity(intent)
-                                result.success(true)
+                            val bootstrapClass = "dev.allofus.fusioncore.BootstrapActivity"
+                            Class.forName(bootstrapClass)
+                            val intent = Intent().setClassName(packageName, bootstrapClass).apply {
+                                putExtra("target_package", amongUsPackage)
+                                putExtra("og_libunity", false)
+                                putExtra("use_il2cpp2mono", false)
                             }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: ClassNotFoundException) {
+                            result.error("FUSIONCORE_NOT_INTEGRATED", "FusionCore BootstrapActivity ainda não foi incorporado ao APK. O jogo não foi iniciado.", null)
                         } catch (error: Exception) {
-                            result.error("GAME_LAUNCH_FAILED", error.message, null)
+                            result.error("BOOTSTRAP_LAUNCH_FAILED", error.message, null)
                         }
                     }
                     else -> result.notImplemented()
