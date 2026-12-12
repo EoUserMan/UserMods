@@ -21,6 +21,8 @@ class _AccountPageState extends State<AccountPage> {
   );
   static const MethodChannel _shareMethods = MethodChannel('com.eouser.usermods/share');
   static const EventChannel _shareEvents = EventChannel('com.eouser.usermods/share/events');
+  static const MethodChannel _starlight = MethodChannel('com.eouser.usermods/starlight');
+  static const String _googleClientId = '229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com';
   final _linkController = TextEditingController();
   Timer? _ticker;
   StreamSubscription<dynamic>? _shareSubscription;
@@ -105,8 +107,7 @@ class _AccountPageState extends State<AccountPage> {
       final expiry = payload['exp'];
       final validIssuer = issuer == 'https://accounts.google.com' ||
           issuer == 'accounts.google.com';
-      final validAudience = audience is String &&
-          audience.endsWith('.apps.googleusercontent.com');
+      final validAudience = audience == _googleClientId;
       if (!validIssuer || !validAudience ||
           issuedAt is! num || expiry is! num || expiry <= issuedAt) {
         return null;
@@ -154,9 +155,24 @@ class _AccountPageState extends State<AccountPage> {
       setState(() => _message = 'Link inválido ou incompleto. Use o endereço completo com store=google, token e mergeId.');
       return;
     }
+    final parsedUri = Uri.parse(raw);
+    final token = parsedUri.queryParameters['token'];
+    if (token == null || token.isEmpty) {
+      setState(() => _message = 'O link não contém o token Google Play.');
+      return;
+    }
     final date = DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
     if (!date.isAfter(DateTime.now())) {
       setState(() => _message = 'O token Google Play deste link já expirou. Faça o Merge Google Play novamente.');
+      return;
+    }
+    try {
+      await _starlight.invokeMethod<bool>('saveGoogleLogin', {'token': token, 'expiry': expiry});
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _message = 'Não foi possível proteger o login neste aparelho: ${error.message ?? error.code}');
+      return;
+    } on MissingPluginException {
+      if (mounted) setState(() => _message = 'O componente Android de segurança não está instalado nesta versão. Atualize o UserMods.');
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -165,13 +181,14 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _expiresAt = date;
       _remaining = date.difference(DateTime.now());
-      _message = 'Link do Google Play reconhecido por $source. Expiração extraída do JWT. Isso ainda não confirma que o Starlight aceitou a conta.';
+      _message = 'Login Google Play recebido e guardado criptografado neste aparelho por $source. O runtime do Among Us ainda precisa consumir o token e confirmar a autenticação com a Epic.';
     });
   }
 
   Future<void> _clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_expiryKey);
+    try { await _starlight.invokeMethod<bool>('clearGoogleLogin'); } catch (_) {}
     if (!mounted) return;
     setState(() {
       _expiresAt = null;
@@ -264,7 +281,7 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Limpar prazo salvo')),
           const SizedBox(height: 8),
           const Text(
-            'O timer usa o campo exp do token recebido, continua após fechar o UserMods e não renova automaticamente. A leitura local do JWT não valida a assinatura nem substitui a confirmação de login do Starlight.',
+            'O token fica criptografado com chave do Android Keystore e pode ser consumido uma única vez pela ponte nativa. A leitura local do JWT não valida assinatura. O login dentro do jogo só será confirmado quando o runtime e o plugin de autenticação estiverem integrados.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
