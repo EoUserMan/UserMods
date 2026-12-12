@@ -98,7 +98,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF090D18),
+    backgroundColor: const Color(0xFF080808),
     body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
       const Text('Perfis de Mods', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
       const SizedBox(height: 5),
@@ -113,8 +113,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ...List.generate(_profiles.length, (i) {
           final p = _profiles[i];
           final iconIndex = (p['icon'] as int? ?? 0).clamp(0, _icons.length - 1);
-          return Card(color: const Color(0xFF141B2B), child: ListTile(
-            leading: CircleAvatar(backgroundColor: const Color(0xFF29234D), child: Icon(_icons[iconIndex], color: const Color(0xFF42D9CE))),
+          return Card(color: const Color(0xFF151515), child: ListTile(
+            leading: CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: const Color(0xFFFFFFFF))),
             title: Text(p['name'] as String? ?? 'Perfil'),
             subtitle: Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}'),
             trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); }, itemBuilder: (_) => const [
