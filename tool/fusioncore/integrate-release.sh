@@ -135,10 +135,10 @@ if 'com.google.protobuf:protobuf-javalite' not in s:
     marker = 'dependencies {'
     dependency_line = '    implementation("com.google.protobuf:protobuf-javalite:4.35.1")'
     if marker in s:
-        s = s.replace(marker, marker + '\\n' + dependency_line, 1)
+        s = s.replace(marker, marker + '\n' + dependency_line, 1)
     else:
         # Generated Flutter templates may not define an app dependencies block.
-        s += '\\ndependencies {\\n' + dependency_line + '\\n}\\n'
+        s += '\ndependencies {\n' + dependency_line + '\n}\n'
 
 if 'path = file("src/main/fusioncore-jni/CMakeLists.txt")' not in s:
     s=s.replace('android {', '''android {
