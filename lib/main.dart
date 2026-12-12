@@ -8,11 +8,11 @@ void main() {
   runApp(const UserModsApp());
 }
 
-const Color ink = Color(0xFF090D18);
-const Color panel = Color(0xFF141B2B);
-const Color panelLight = Color(0xFF1B263A);
-const Color violet = Color(0xFF8B6CFF);
-const Color cyan = Color(0xFF42D9CE);
+const Color ink = Color(0xFF000000);
+const Color panel = Color(0xFF111111);
+const Color panelLight = Color(0xFF202020);
+const Color violet = Color(0xFFFFFFFF);
+const Color cyan = Color(0xFFE5E5E5);
 
 class UserModsApp extends StatelessWidget {
   const UserModsApp({super.key});
@@ -26,7 +26,7 @@ class UserModsApp extends StatelessWidget {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: ink,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: violet,
+          seedColor: Colors.white,
           brightness: Brightness.dark,
           surface: panel,
         ),
@@ -74,7 +74,7 @@ class _UserModsShellState extends State<UserModsShell> {
         child: IndexedStack(index: selectedTab, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xFF101625),
+        backgroundColor: const Color(0xFF080808),
         indicatorColor: violet.withValues(alpha: 0.22),
         selectedIndex: selectedTab,
         onDestinationSelected: (index) => setState(() => selectedTab = index),
@@ -113,7 +113,7 @@ class HomePage extends StatelessWidget {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF34266D), Color(0xFF172B48), Color(0xFF102A35)],
+                colors: [Color(0xFF080808), Color(0xFF202020), Color(0xFF101010)],
               ),
               border: Border.all(color: Colors.white.withValues(alpha: .10)),
             ),
@@ -594,7 +594,7 @@ class InfoNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: const Color(0xFF182337), borderRadius: BorderRadius.circular(15)),
+        decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(15)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(icon, color: cyan, size: 18),
           const SizedBox(width: 10),
