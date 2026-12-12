@@ -103,7 +103,7 @@ if 'kotlin-parcelize' not in s:
     marker = '    id("kotlin-android")'
     if marker not in s:
         raise SystemExit("Could not find kotlin-android plugin to place kotlin-parcelize after it")
-    s=s.replace(marker, marker + '\\n    id("kotlin-parcelize")', 1)
+    s=s.replace(marker, marker + '\n    id("kotlin-parcelize")', 1)
 if 'androidx.appcompat:appcompat' not in s:
     s=s.replace('dependencies {', '''dependencies {
     implementation("androidx.core:core:1.19.0")
