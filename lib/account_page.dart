@@ -59,12 +59,14 @@ class _AccountPageState extends State<AccountPage> {
     // Accept an exp=... query parameter or the exp claim of a JWT.
     try {
       final uri = Uri.parse(pasted.trim());
-      final queryExp = uri.queryParameters['exp'] ?? uri.fragment
+      final fragmentExp = uri.fragment
           .split('&')
           .map((part) => part.split('='))
           .where((parts) => parts.length == 2 && parts.first == 'exp')
           .map((parts) => parts.last)
-          .firstOrNull;
+          .toList();
+      final queryExp = uri.queryParameters['exp'] ??
+          (fragmentExp.isEmpty ? null : fragmentExp.first);
       if (queryExp != null) {
         final parsed = int.tryParse(queryExp);
         if (parsed != null) return parsed;
