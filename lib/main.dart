@@ -55,22 +55,17 @@ class _UserModsShellState extends State<UserModsShell> {
     setState(() => importedFiles.insert(0, name));
   }
 
+  void _openProfile() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(onOpenMods: () => setState(() => selectedTab = 1)),
-      ModsPage(),
-      ImportPage(
-        importedFiles: importedFiles,
-        onImported: addImportedFile,
-      ),
-      const OptimizationPage(),
-      const SettingsPage(),
-      const ProfilePage(),
-      const BepInExInstallerPage(),
       const ProfilesPage(),
-      const AccountPage(),
-      const VirtualEnvironmentPage(),
+      ModsPage(),
+      const OptimizationPage(),
+      HomePage(onOpenMods: () => setState(() => selectedTab = 1)),
     ];
 
     return Scaffold(
@@ -78,21 +73,17 @@ class _UserModsShellState extends State<UserModsShell> {
         child: IndexedStack(index: selectedTab, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
+        height: 68,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         backgroundColor: const Color(0xFF080808),
-        indicatorColor: violet.withValues(alpha: 0.22),
+        indicatorColor: Colors.white.withValues(alpha: 0.16),
         selectedIndex: selectedTab,
         onDestinationSelected: (index) => setState(() => selectedTab = index),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Início'),
-          NavigationDestination(icon: Icon(Icons.extension_rounded), label: 'Mods'),
-          NavigationDestination(icon: Icon(Icons.file_upload_outlined), label: 'Importar'),
-          NavigationDestination(icon: Icon(Icons.bolt_rounded), label: 'Optimize'),
-          NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Ajustes'),
-          NavigationDestination(icon: Icon(Icons.verified_user_rounded), label: 'Perfil'),
-          NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'Loader'),
-          NavigationDestination(icon: Icon(Icons.folder_special_outlined), label: 'Perfis'),
-          NavigationDestination(icon: Icon(Icons.login), label: 'Conta'),
-          NavigationDestination(icon: Icon(Icons.layers_rounded), label: 'Ambiente'),
+          NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
+          NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
+          NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
         ],
       ),
     );
@@ -474,6 +465,11 @@ class BrandHeader extends StatelessWidget {
           ],
         ),
         const Spacer(),
+        IconButton(
+          tooltip: 'Meu perfil',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage())),
+          icon: const Icon(Icons.account_circle_rounded, color: Colors.white, size: 29),
+        ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(30)),
