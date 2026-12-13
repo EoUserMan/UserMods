@@ -229,11 +229,34 @@ namespace EoUserMods.Account
                 foreach (var target in targets)
                     harmony.Patch(target, postfix: new HarmonyMethod(postfix));
                 _instance?.Log.LogInfo("[age] Ponte instalada após PlayerData.OnLoadComplete: " + targets.Length);
+
+                // DataManager.Player is the exact getter seen in the game's load stack.
+                // This second hook is a fallback and applies the date after the getter
+                // has forced/decrypted the player save, before the caller receives it.
+                var dataManager = AccessTools.TypeByName("AmongUs.Data.DataManager");
+                var playerProperty = dataManager == null ? null : AccessTools.Property(dataManager, "Player");
+                var playerGetter = playerProperty?.GetGetMethod(true);
+                if (playerGetter != null)
+                {
+                    var dataPostfix = typeof(Plugin).GetMethod(nameof(ApplyDataManagerPlayerAgePostfix),
+                        BindingFlags.NonPublic | BindingFlags.Static);
+                    if (dataPostfix != null)
+                    {
+                        harmony.Patch(playerGetter, postfix: new HarmonyMethod(dataPostfix));
+                        _instance?.Log.LogInfo("[age] Ponte adicional instalada em DataManager.get_Player.");
+                    }
+                }
             }
             catch (Exception error)
             {
                 _instance?.Log.LogError("[age] Falha ao instalar ponte pós-carregamento de PlayerData: " + error.GetType().Name);
             }
+        }
+
+        private static void ApplyDataManagerPlayerAgePostfix(object __result)
+        {
+            if (__result == null) return;
+            ApplyPlayerDataBirthDatePostfix(__result);
         }
 
         private static void ApplyPlayerDataBirthDatePostfix(object __instance)
