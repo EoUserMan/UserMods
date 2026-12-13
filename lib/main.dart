@@ -125,9 +125,9 @@ class _UserModsShellState extends State<UserModsShell> {
       if (picked != null) selectedDate = picked;
     }
     if (selectedDate != null) {
-      final isoDate = '${selectedDate!.year.toString().padLeft(4, '0')}-'
-          '${selectedDate!.month.toString().padLeft(2, '0')}-'
-          '${selectedDate!.day.toString().padLeft(2, '0')}';
+      final isoDate = '${selectedDate.year.toString().padLeft(4, '0')}-'
+          '${selectedDate.month.toString().padLeft(2, '0')}-'
+          '${selectedDate.day.toString().padLeft(2, '0')}';
       await prefs.setString(_birthDateKey, isoDate);
     }
   }
