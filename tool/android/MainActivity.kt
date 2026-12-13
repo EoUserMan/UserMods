@@ -54,7 +54,13 @@ class MainActivity : FlutterActivity() {
         require(issuer == "accounts.google.com" || issuer == "https://accounts.google.com") {
             "O token não foi emitido pelo Google."
         }
-        require(claims.optString("aud", "") == googleClientId) {
+        val audience = claims.opt("aud")
+        val validAudience = when (audience) {
+            is String -> audience == googleClientId
+            is org.json.JSONArray -> (0 until audience.length()).any { audience.optString(it) == googleClientId }
+            else -> false
+        }
+        require(validAudience) {
             "O token é de outro cliente Google; o Among Us exige o cliente oficial do jogo."
         }
         val expiry = claims.optLong("exp", 0L)
