@@ -205,46 +205,47 @@ namespace EoUserMods.Account
         {
             try
             {
+                var postfix = typeof(Plugin).GetMethod(nameof(ApplyPlayerDataBirthDatePostfix),
+                    BindingFlags.NonPublic | BindingFlags.Static);
                 var playerDataType = AccessTools.TypeByName("AmongUs.Data.Player.PlayerData") ??
                     AppDomain.CurrentDomain.GetAssemblies().SelectMany(SafeGetTypes)
                         .FirstOrDefault(type => type.Name == "PlayerData");
+
                 if (playerDataType == null)
                 {
-                    _instance?.Log.LogError("[age] PlayerData não encontrado; não há como aplicar a data após a descriptografia.");
-                    return;
+                    _instance?.Log.LogWarning("[age] PlayerData não encontrado na inicialização; usando o hook de DataManager.Player como alternativa.");
                 }
-
-                var targets = playerDataType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
-                                                        BindingFlags.Instance)
-                    .Where(method => method.Name == "OnLoadComplete" && method.GetParameters().Length == 0)
-                    .ToArray();
-                var postfix = typeof(Plugin).GetMethod(nameof(ApplyPlayerDataBirthDatePostfix),
-                    BindingFlags.NonPublic | BindingFlags.Static);
-                if (targets.Length == 0 || postfix == null)
+                else
                 {
-                    _instance?.Log.LogError("[age] PlayerData.OnLoadComplete não encontrado; a data pode ser sobrescrita pelo JSON salvo.");
-                    return;
+                    var targets = playerDataType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                                            BindingFlags.Instance)
+                        .Where(method => method.Name == "OnLoadComplete" && method.GetParameters().Length == 0)
+                        .ToArray();
+                    if (targets.Length == 0 || postfix == null)
+                        _instance?.Log.LogWarning("[age] PlayerData.OnLoadComplete não encontrado; usando o hook de DataManager.Player.");
+                    else
+                    {
+                        foreach (var target in targets)
+                            harmony.Patch(target, postfix: new HarmonyMethod(postfix));
+                        _instance?.Log.LogInfo("[age] Ponte instalada após PlayerData.OnLoadComplete: " + targets.Length);
+                    }
                 }
-
-                foreach (var target in targets)
-                    harmony.Patch(target, postfix: new HarmonyMethod(postfix));
-                _instance?.Log.LogInfo("[age] Ponte instalada após PlayerData.OnLoadComplete: " + targets.Length);
 
                 // DataManager.Player is the exact getter seen in the game's load stack.
-                // This second hook is a fallback and applies the date after the getter
-                // has forced/decrypted the player save, before the caller receives it.
+                // It applies the DOB after ForceLoad/decryption and before returning to callers.
                 var dataManager = AccessTools.TypeByName("AmongUs.Data.DataManager");
                 var playerProperty = dataManager == null ? null : AccessTools.Property(dataManager, "Player");
                 var playerGetter = playerProperty?.GetGetMethod(true);
-                if (playerGetter != null)
+                var dataPostfix = typeof(Plugin).GetMethod(nameof(ApplyDataManagerPlayerAgePostfix),
+                    BindingFlags.NonPublic | BindingFlags.Static);
+                if (playerGetter != null && dataPostfix != null)
                 {
-                    var dataPostfix = typeof(Plugin).GetMethod(nameof(ApplyDataManagerPlayerAgePostfix),
-                        BindingFlags.NonPublic | BindingFlags.Static);
-                    if (dataPostfix != null)
-                    {
-                        harmony.Patch(playerGetter, postfix: new HarmonyMethod(dataPostfix));
-                        _instance?.Log.LogInfo("[age] Ponte adicional instalada em DataManager.get_Player.");
-                    }
+                    harmony.Patch(playerGetter, postfix: new HarmonyMethod(dataPostfix));
+                    _instance?.Log.LogInfo("[age] Ponte instalada em DataManager.get_Player.");
+                }
+                else
+                {
+                    _instance?.Log.LogError("[age] DataManager.get_Player não encontrado; nenhuma ponte de fallback instalada.");
                 }
             }
             catch (Exception error)
