@@ -80,7 +80,7 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   String? _extractInnerslothUrl(String raw) {
-    return RegExp(r'https://accounts\\.innersloth\\.com/\\S+')
+    return RegExp(r'https://accounts\.innersloth\.com/\S+')
         .firstMatch(raw.trim())
         ?.group(0);
   }
