@@ -79,8 +79,16 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  String? _extractInnerslothUrl(String raw) {
+    return RegExp(r'https://accounts\\.innersloth\\.com/\\S+')
+        .firstMatch(raw.trim())
+        ?.group(0);
+  }
+
   int? _readExpiry(String raw) {
-    final uri = Uri.tryParse(raw.trim());
+    final link = _extractInnerslothUrl(raw);
+    if (link == null) return null;
+    final uri = Uri.tryParse(link);
     // Innersloth may return the Google merge token on different paths
     // (the current account-management page and the older root callback).
     // CriCri's implementation accepts the official accounts.innersloth.com
@@ -169,7 +177,12 @@ class _AccountPageState extends State<AccountPage> {
       setState(() => _message = 'Link inválido ou incompleto. Use o link de retorno oficial da Innersloth com store=google e token.');
       return;
     }
-    final parsedUri = Uri.parse(raw);
+    final normalizedLink = _extractInnerslothUrl(raw);
+    if (normalizedLink == null) {
+      setState(() => _message = 'Não encontrei um link válido da Innersloth no texto compartilhado.');
+      return;
+    }
+    final parsedUri = Uri.parse(normalizedLink);
     final token = parsedUri.queryParameters['token'];
     if (token == null || token.isEmpty) {
       setState(() => _message = 'O link não contém o token Google Play.');

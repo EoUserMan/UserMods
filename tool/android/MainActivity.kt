@@ -175,7 +175,7 @@ class MainActivity : FlutterActivity() {
             return null
         }
         val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return null
-        val match = Regex("https://accounts\\\\.innersloth\\\\.com/\\\\S+")
+        val match = Regex("https://accounts\\.innersloth\\.com/\\S+")
             .find(shared)?.value ?: return null
         return try {
             val uri = Uri.parse(match)
