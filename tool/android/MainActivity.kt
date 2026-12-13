@@ -108,9 +108,12 @@ class MainActivity : FlutterActivity() {
             putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
         }
         val menuItems = arrayListOf(menuItem)
+        val session = android.os.Bundle().apply {
+            putBinder("android.support.customtabs.extra.SESSION", null)
+        }
         val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
             // Use the exact Custom Tabs protocol keys used by CriCri Mods.
-            putExtra("android.support.customtabs.extra.SESSION", null as android.os.IBinder?)
+            putExtras(session)
             putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
             putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
             putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
