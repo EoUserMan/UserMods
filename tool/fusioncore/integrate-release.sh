@@ -83,6 +83,44 @@ for path in root.rglob("*.java"):
 PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
+# Bundle EoUserAccount.dll (CriCriConta compatible Google-token bridge, renamed only).
+# ModsManager verifies this SHA-256 before installing the DLL in BepInEx/plugins.
+mkdir -p "$MAIN/assets/mods"
+cp "tool/fusioncore/mods/EoUserAccount.dll" "$MAIN/assets/mods/EoUserAccount.dll"
+python3 - "$MAIN/assets/mods/mods.json" <<'PYMOD'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+if p.exists():
+    try:
+        data = json.loads(p.read_text())
+    except Exception as e:
+        raise SystemExit(f"Cannot parse FusionCore mods catalog: {e}")
+else:
+    data = {"mods": [], "removidos": []}
+mods = data.setdefault("mods", [])
+removed = data.setdefault("removidos", [])
+mods[:] = [m for m in mods if m.get("file") != "CriCriConta.dll" and m.get("id") != "br.com.cricribr.conta"]
+if "CriCriConta.dll" not in removed:
+    removed.append("CriCriConta.dll")
+mods[:] = [m for m in mods if m.get("id") != "com.eouser.account"]
+mods.append({
+    "id": "com.eouser.account",
+    "name": "EoUser Account",
+    "author": "EoUser (base CriCri Mods)",
+    "icon": "conta",
+    "version": "0.2.1",
+    "file": "EoUserAccount.dll",
+    "description": "Entrega ao Among Us o login Google Play recebido pelo UserMods.",
+    "hidden": True,
+    "listed": True,
+    "enabledByDefault": True,
+    "gameVersions": [],
+    "sha256": "8e922e77e18f7f848c25d25079597e3723eeb9306a86ccb81af915deffdb2718"
+})
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10))
+PYMOD
 cp "$SRC/jniLibs/arm64-v8a/"*.so "$MAIN/jniLibs/arm64-v8a/"
 cp "$SRC/proto/"*.proto "$MAIN/proto/"
 

@@ -46,6 +46,46 @@ class MainActivity : FlutterActivity() {
         if (!temp.renameTo(starlightFile)) { temp.delete(); throw IllegalStateException("Não foi possível salvar o login.") }
     }
 
+    private val eouserAccountFile by lazy { File(noBackupFilesDir, "eouser-account.json") }
+
+    // Materializa o token protegido no formato privado que EoUserAccount.dll lê.
+    // O arquivo fica no no_backup do UserMods e nunca é escrito em logs.
+    private fun prepareEoUserAccountForGame() {
+        if (!starlightFile.exists()) {
+            eouserAccountFile.delete()
+            try { android.system.Os.setenv("CRICRI_MODS_CONTA", "", true) } catch (_: Exception) {}
+            return
+        }
+        val payload = starlightFile.readBytes()
+        require(payload.size > 12) { "Armazenamento do login Google inválido." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, starlightKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+        val saved = org.json.JSONObject(cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8))
+        val token = saved.optString("token", "")
+        val expiry = saved.optLong("expiry", 0L)
+        require(token.split(".").size == 3 && expiry * 1000L > System.currentTimeMillis()) {
+            "O login Google expirou ou está inválido. Entre novamente pela Conta Starlight."
+        }
+        val claimsPart = token.split(".")[1]
+        val claimsJson = String(java.util.Base64.getUrlDecoder().decode(claimsPart), Charsets.UTF_8)
+        val claims = org.json.JSONObject(claimsJson)
+        val tokenExpiry = claims.optLong("exp", 0L)
+        require(tokenExpiry > System.currentTimeMillis() / 1000L) { "O token Google expirou. Entre novamente pela Conta Starlight." }
+        val name = claims.optString("name", claims.optString("given_name", ""))
+        val account = org.json.JSONObject().put("token", token)
+        if (name.isNotBlank()) account.put("nome", name)
+        val temp = File(eouserAccountFile.parentFile, eouserAccountFile.name + ".tmp")
+        temp.writeText(account.toString(), Charsets.UTF_8)
+        if (eouserAccountFile.exists() && !eouserAccountFile.delete()) {
+            temp.delete()
+            throw IllegalStateException("Não foi possível atualizar o arquivo privado da conta.")
+        }
+        if (!temp.renameTo(eouserAccountFile)) {
+            temp.delete()
+            throw IllegalStateException("Não foi possível preparar a conta para o jogo.")
+        }
+        android.system.Os.setenv("CRICRI_MODS_CONTA", eouserAccountFile.absolutePath, true)
+    }
     private fun consumeStarlightToken(): String? {
         if (!starlightFile.exists()) return null
         val payload = starlightFile.readBytes()
@@ -111,6 +151,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             val bootstrapClass = "dev.allofus.fusioncore.BootstrapActivity"
                             Class.forName(bootstrapClass)
+                            prepareEoUserAccountForGame()
                             val intent = Intent().setClassName(packageName, bootstrapClass).apply {
                                 putExtra("target_package", amongUsPackage)
                                 putExtra("og_libunity", false)
