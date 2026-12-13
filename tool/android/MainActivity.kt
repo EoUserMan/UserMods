@@ -2,7 +2,9 @@ package com.eouser.usermods
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.util.Base64
 import android.util.Log
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -24,6 +26,10 @@ class MainActivity : FlutterActivity() {
     private val starlightChannelName = "com.eouser.usermods/starlight"
     private val starlightFile by lazy { File(noBackupFilesDir, "starlight-google-login.bin") }
     private val starlightKeyAlias = "usermods.starlight.google.v1"
+    private val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
+    private val loginRequestPrefs = "cricri_login_pedido"
+    private val loginRequestKey = "em"
+    private val loginRequestWindowMs = 15 * 60 * 1000L
 
     private fun starlightKey(): SecretKey {
         val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -35,9 +41,57 @@ class MainActivity : FlutterActivity() {
         return generator.generateKey()
     }
 
+    private fun googleTokenClaims(token: String): org.json.JSONObject {
+        val parts = token.split(".")
+        require(parts.size == 3) { "Token JWT inválido." }
+        val payload = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        return org.json.JSONObject(String(payload, Charsets.UTF_8))
+    }
+
+    private fun validateGoogleToken(token: String, expectedExpiry: Long? = null): Long {
+        val claims = googleTokenClaims(token)
+        val issuer = claims.optString("iss", "")
+        require(issuer == "accounts.google.com" || issuer == "https://accounts.google.com") {
+            "O token não foi emitido pelo Google."
+        }
+        require(claims.optString("aud", "") == googleClientId) {
+            "O token é de outro cliente Google; o Among Us exige o cliente oficial do jogo."
+        }
+        val expiry = claims.optLong("exp", 0L)
+        require(expiry > System.currentTimeMillis() / 1000L + 120L) {
+            "O token Google expirou ou está perto de expirar. Entre novamente."
+        }
+        if (expectedExpiry != null) {
+            require(kotlin.math.abs(expiry - expectedExpiry) <= 5L) {
+                "A expiração informada não corresponde ao token Google."
+            }
+        }
+        return expiry
+    }
+
+    private fun openGoogleLogin() {
+        getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit()
+            .putLong(loginRequestKey, System.currentTimeMillis()).apply()
+        val url = Uri.parse("https://accounts.google.com/o/oauth2/v2/auth").buildUpon()
+            .appendQueryParameter("client_id", googleClientId)
+            .appendQueryParameter("redirect_uri", "https://accounts.innersloth.com/google")
+            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("scope", "openid profile")
+            .appendQueryParameter("prompt", "select_account")
+            .build()
+        startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+    }
+
+    private fun loginWasRequested(): Boolean {
+        val requestedAt = getSharedPreferences(loginRequestPrefs, MODE_PRIVATE)
+            .getLong(loginRequestKey, 0L)
+        val elapsed = System.currentTimeMillis() - requestedAt
+        return requestedAt > 0L && elapsed in 0 until loginRequestWindowMs
+    }
+
     private fun saveStarlightToken(token: String, expiry: Long) {
-        require(token.split(".").size == 3) { "Token JWT inválido." }
-        require(expiry * 1000L > System.currentTimeMillis()) { "Token expirado." }
+        val verifiedExpiry = validateGoogleToken(token, expiry)
+        require(verifiedExpiry * 1000L > System.currentTimeMillis()) { "Token expirado." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, starlightKey())
         val record = org.json.JSONObject().put("token", token).put("expiry", expiry).toString()
@@ -69,10 +123,8 @@ class MainActivity : FlutterActivity() {
         require(token.split(".").size == 3 && expiry * 1000L > System.currentTimeMillis()) {
             "O login Google expirou ou está inválido. Entre novamente pela Conta Starlight."
         }
-        val claimsPart = token.split(".")[1]
-        val claimsJson = String(java.util.Base64.getUrlDecoder().decode(claimsPart), Charsets.UTF_8)
-        val claims = org.json.JSONObject(claimsJson)
-        val tokenExpiry = claims.optLong("exp", 0L)
+        val claims = googleTokenClaims(token)
+        val tokenExpiry = validateGoogleToken(token)
         require(tokenExpiry > System.currentTimeMillis() / 1000L) { "O token Google expirou. Entre novamente pela Conta Starlight." }
         val name = claims.optString("name", claims.optString("given_name", ""))
         val account = org.json.JSONObject().put("token", token)
@@ -88,7 +140,16 @@ class MainActivity : FlutterActivity() {
             throw IllegalStateException("Não foi possível preparar a conta para o jogo.")
         }
         android.system.Os.setenv("CRICRI_MODS_CONTA", eouserAccountFile.absolutePath, true)
-        Log.i("UserModsAuth", "Credencial Google preparada para o plugin; token e dados pessoais não foram registrados.")
+
+        // Same behavior as CriCri Mods: do not let the old EOS Device ID guest
+        // credential be merged into the Google account being used for this launch.
+        try {
+            deleteSharedPreferences("EOS_KeychainPreferences")
+            File(applicationInfo.dataDir, "shared_prefs/EOS_KeychainPreferences.xml").delete()
+        } catch (guestError: Exception) {
+            Log.w("UserModsAuth", "Não foi possível limpar a credencial de convidado: ${guestError.javaClass.simpleName}")
+        }
+        Log.i("UserModsAuth", "Credencial Google preparada no formato CriCriConta; token e dados pessoais não foram registrados.")
     }
     private fun consumeStarlightToken(): String? {
         if (!starlightFile.exists()) return null
@@ -108,10 +169,26 @@ class MainActivity : FlutterActivity() {
     private var shareEvents: EventChannel.EventSink? = null
 
     private fun readSharedText(intent: Intent?): String? {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            return intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return null
+        if (!loginWasRequested()) {
+            Log.w("UserModsAuth", "Link compartilhado ignorado: nenhum login Google foi solicitado nos últimos 15 minutos.")
+            return null
         }
-        return null
+        val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return null
+        val match = Regex("https://accounts\\\\.innersloth\\\\.com/\\\\S+")
+            .find(shared)?.value ?: return null
+        return try {
+            val uri = Uri.parse(match)
+            require(uri.scheme == "https" && uri.host == "accounts.innersloth.com")
+            require(!uri.path.orEmpty().contains("merge-error"))
+            require(uri.getQueryParameter("store") == "google")
+            val token = uri.getQueryParameter("token") ?: throw IllegalArgumentException("Token ausente.")
+            validateGoogleToken(token)
+            shared
+        } catch (error: Exception) {
+            Log.w("UserModsAuth", "Link Google compartilhado não passou na validação: ${error.javaClass.simpleName}")
+            null
+        }
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -225,10 +302,15 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "openGoogleLogin" -> {
+                            openGoogleLogin()
+                            result.success(true)
+                        }
                         "saveGoogleLogin" -> {
                             val token = call.argument<String>("token") ?: throw IllegalArgumentException("Token ausente.")
                             val expiry = call.argument<Number>("expiry")?.toLong() ?: throw IllegalArgumentException("Expiração ausente.")
                             saveStarlightToken(token, expiry)
+                            getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit().remove(loginRequestKey).apply()
                             result.success(true)
                         }
                         "hasGoogleLogin" -> result.success(starlightFile.exists())

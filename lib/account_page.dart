@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Parses the Innersloth Google Play handoff URL. Reading JWT claims gives
 /// an expiry countdown; it does not verify the JWT signature or authenticate.
@@ -16,9 +15,6 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   static const _expiryKey = 'starlight_google_play_expiry_epoch';
-  static final Uri _accountUri = Uri.parse(
-    'https://accounts.innersloth.com/account-management?store=google',
-  );
   static const MethodChannel _shareMethods = MethodChannel('com.eouser.usermods/share');
   static const EventChannel _shareEvents = EventChannel('com.eouser.usermods/share/events');
   static const MethodChannel _starlight = MethodChannel('com.eouser.usermods/starlight');
@@ -110,8 +106,9 @@ class _AccountPageState extends State<AccountPage> {
       final expiry = payload['exp'];
       final validIssuer = issuer == 'https://accounts.google.com' ||
           issuer == 'accounts.google.com';
-      final validAudience = audience == _googleClientId ||
-          (audience is List && audience.contains(_googleClientId));
+      // CriCriConta 0.2.1 accepts only the exact Google web-client audience string.
+      // An array audience can pass a superficial JWT parse but the game plugin will reject it. 
+      final validAudience = audience == _googleClientId;
       if (!validIssuer || !validAudience ||
           issuedAt is! num || expiry is! num || expiry <= issuedAt) {
         return null;
@@ -123,11 +120,24 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _openAccountSite() async {
-    final ok = await launchUrl(_accountUri, mode: LaunchMode.externalApplication);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir o site da Innersloth.')),
-      );
+    try {
+      await _starlight.invokeMethod<bool>('openGoogleLogin');
+      if (mounted) {
+        setState(() => _message =
+            'Login iniciado no Google. Conclua o acesso na página oficial da Innersloth e compartilhe o link de retorno com o UserMods.');
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível abrir o login: ${error.message ?? error.code}')),
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Atualize o UserMods para usar o login Google compatível.')),
+        );
+      }
     }
   }
 
@@ -156,7 +166,7 @@ class _AccountPageState extends State<AccountPage> {
     }
     final expiry = _readExpiry(raw);
     if (expiry == null) {
-      setState(() => _message = 'Link inválido ou incompleto. Use o endereço completo com store=google, token e mergeId.');
+      setState(() => _message = 'Link inválido ou incompleto. Use o link de retorno oficial da Innersloth com store=google e token.');
       return;
     }
     final parsedUri = Uri.parse(raw);
@@ -242,7 +252,7 @@ class _AccountPageState extends State<AccountPage> {
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Abra a Innersloth, escolha Merge Google Play e entre na conta Google. Depois, compartilhe o endereço com UserMods ou copie o link completo da barra do navegador e cole aqui.',
+            'Entre pelo fluxo oficial Google Play da Innersloth. Ao concluir, compartilhe o link de retorno com UserMods ou cole o endereço completo aqui. O plugin de jogo usa o mesmo formato de token do CriCri Mods.',
             textAlign: TextAlign.center),
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -299,7 +309,7 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Limpar prazo salvo')),
           const SizedBox(height: 8),
           const Text(
-            'O token fica criptografado com chave do Android Keystore e pode ser consumido uma única vez pela ponte nativa. A leitura local do JWT não valida assinatura. O login dentro do jogo só será confirmado quando o runtime e o plugin de autenticação estiverem integrados.',
+            'O token fica criptografado no Android Keystore. Antes de iniciar o jogo, o UserMods prepara o arquivo privado no formato que o CriCriConta/EoUserAccount lê. O jogo ainda precisa confirmar a autenticação com a Epic.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
