@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Globalization;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -18,6 +19,7 @@ namespace EoUserMods.Account
         private const string PluginId = "com.eouser.usermods.innersloth-login";
         private const string GoogleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com";
         private const string TokenFileName = "erikore-login-innersloth.txt";
+        private const string BirthDateFileName = "usermods-birth-date.txt";
 
         private static Plugin? _instance;
         private static string? _tokenPath;
@@ -28,6 +30,8 @@ namespace EoUserMods.Account
         {
             _instance = this;
             var harmony = new Harmony(PluginId);
+
+            InstallBirthDateBridge(harmony);
 
             try
             {
@@ -71,6 +75,162 @@ namespace EoUserMods.Account
             {
                 Log.LogWarning("[account] EOSManager não foi encontrado; não foi possível aplicar o ajuste de LoginStatus.");
             }
+        }
+
+
+        private static void InstallBirthDateBridge(Harmony harmony)
+        {
+            try
+            {
+                var ageType = AppDomain.CurrentDomain.GetAssemblies()
+                    .SelectMany(SafeGetTypes)
+                    .FirstOrDefault(type => string.Equals(type.Name, "PlayerAgeData", StringComparison.Ordinal));
+                if (ageType == null)
+                {
+                    _instance?.Log.LogWarning("[age] tipo PlayerAgeData não encontrado no carregamento inicial; integração não aplicada.");
+                    return;
+                }
+
+                _instance?.Log.LogInfo("[age] PlayerAgeData encontrado: " + ageType.FullName);
+                var methods = ageType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                                 BindingFlags.Instance | BindingFlags.Static);
+                var patched = 0;
+                foreach (var method in methods)
+                {
+                    if (method.IsStatic || method.IsAbstract || method.ContainsGenericParameters)
+                        continue;
+                    var name = method.Name;
+                    var isLoad = name.IndexOf("load", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("deserialize", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("initialize", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("decrypt", StringComparison.OrdinalIgnoreCase) >= 0;
+                    var isSave = name.IndexOf("save", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("serialize", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("encrypt", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!isLoad && !isSave)
+                        continue;
+                    try
+                    {
+                        var postfix = typeof(Plugin).GetMethod(nameof(ApplyBirthDatePostfix),
+                            BindingFlags.NonPublic | BindingFlags.Static);
+                        var prefix = isSave ? typeof(Plugin).GetMethod(nameof(ApplyBirthDatePrefix),
+                            BindingFlags.NonPublic | BindingFlags.Static) : null;
+                        harmony.Patch(method,
+                            prefix: prefix == null ? null : new HarmonyMethod(prefix),
+                            postfix: postfix == null ? null : new HarmonyMethod(postfix));
+                        patched++;
+                    }
+                    catch (Exception error)
+                    {
+                        _instance?.Log.LogWarning("[age] não foi possível interceptar " + name + ": " + error.GetType().Name);
+                    }
+                }
+
+                // Alguns modelos são inicializados pelo construtor e não expõem Load().
+                foreach (var constructor in ageType.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+                {
+                    try
+                    {
+                        var postfix = typeof(Plugin).GetMethod(nameof(ApplyBirthDatePostfix),
+                            BindingFlags.NonPublic | BindingFlags.Static);
+                        if (postfix != null)
+                        {
+                            harmony.Patch(constructor, postfix: new HarmonyMethod(postfix));
+                            patched++;
+                        }
+                    }
+                    catch { }
+                }
+
+                _instance?.Log.LogInfo("[age] interceptações instaladas em PlayerAgeData: " + patched);
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogWarning("[age] falha ao preparar integração de nascimento: " + error.GetType().Name);
+            }
+        }
+
+        private static Type[] SafeGetTypes(Assembly assembly)
+        {
+            try { return assembly.GetTypes(); }
+            catch (ReflectionTypeLoadException error) { return error.Types.Where(type => type != null).Cast<Type>().ToArray(); }
+            catch { return Array.Empty<Type>(); }
+        }
+
+        private static DateTime? ReadUserBirthDate()
+        {
+            try
+            {
+                var path = Path.Combine(PrivateFilesDirectory(), BirthDateFileName);
+                if (!File.Exists(path)) return null;
+                var raw = File.ReadAllText(path, Encoding.UTF8).Trim();
+                if (!DateTime.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var date))
+                    return null;
+                if (date.Date > DateTime.Today || date.Year < 1900) return null;
+                return DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
+            }
+            catch { return null; }
+        }
+
+        private static void ApplyBirthDatePrefix(object __instance)
+        {
+            ApplyBirthDate(__instance);
+        }
+
+        private static void ApplyBirthDatePostfix(object __instance)
+        {
+            ApplyBirthDate(__instance);
+        }
+
+        private static void ApplyBirthDate(object instance)
+        {
+            if (instance == null) return;
+            var birthDate = ReadUserBirthDate();
+            if (!birthDate.HasValue) return;
+
+            try
+            {
+                var type = instance.GetType();
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+                                           BindingFlags.Instance | BindingFlags.IgnoreCase;
+                var property = type.GetProperties(flags).FirstOrDefault(item =>
+                    item.Name.Equals("dateOfBirth", StringComparison.OrdinalIgnoreCase) && item.CanWrite);
+                if (property != null)
+                {
+                    if (TryConvertBirthDate(birthDate.Value, property.PropertyType, out var value))
+                    {
+                        property.SetValue(instance, value);
+                        _instance?.Log.LogInfo("[age] dataOfBirth aplicada ao PlayerAgeData a partir da data informada no UserMods.");
+                        return;
+                    }
+                }
+
+                var field = type.GetFields(flags).FirstOrDefault(item =>
+                    item.Name.Equals("dateOfBirth", StringComparison.OrdinalIgnoreCase) && !item.IsInitOnly);
+                if (field != null && TryConvertBirthDate(birthDate.Value, field.FieldType, out var fieldValue))
+                {
+                    field.SetValue(instance, fieldValue);
+                    _instance?.Log.LogInfo("[age] dateOfBirth aplicada ao PlayerAgeData a partir da data informada no UserMods.");
+                    return;
+                }
+
+                _instance?.Log.LogWarning("[age] PlayerAgeData existe, mas não encontrei membro gravável dateOfBirth compatível.");
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogWarning("[age] não foi possível aplicar a data ao PlayerAgeData: " + error.GetType().Name);
+            }
+        }
+
+        private static bool TryConvertBirthDate(DateTime date, Type targetType, out object value)
+        {
+            value = date;
+            var actualType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (actualType == typeof(DateTime)) { value = date; return true; }
+            if (actualType == typeof(string)) { value = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); return true; }
+            if (actualType == typeof(DateTimeOffset)) { value = new DateTimeOffset(date); return true; }
+            return false;
         }
 
         private static string PrivateFilesDirectory()
