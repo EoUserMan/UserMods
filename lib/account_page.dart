@@ -91,9 +91,8 @@ class _AccountPageState extends State<AccountPage> {
     final uri = Uri.tryParse(link);
     // Innersloth may return the Google merge token on different paths
     // (the current account-management page and the older root callback).
-    // CriCri's implementation accepts the official accounts.innersloth.com
-    // callback by host + store + token; requiring one exact path or mergeId
-    // rejects otherwise valid callbacks when the site changes its routing.
+    // Accept the official accounts.innersloth.com callback by host + store + token.
+    // Requiring one exact path or mergeId would reject valid callbacks if the site changes routing.
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.toLowerCase() != 'accounts.innersloth.com' ||
