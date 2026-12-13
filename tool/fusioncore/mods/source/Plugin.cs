@@ -137,6 +137,7 @@ namespace EoUserMods.Account
             private int _lastFileLineCount;
             private string? _logFile;
             private Rect _panelRect;
+            private float _copyFeedbackUntil;
 
             public InGameLogOverlay(IntPtr ptr) : base(ptr) { }
 
@@ -223,15 +224,36 @@ namespace EoUserMods.Account
                 var height = Math.Min(460f, Screen.height - 72f);
                 _panelRect = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
                 GUI.Box(_panelRect, "UserMods - Logs");
+                if (GUI.Button(new Rect(_panelRect.x + 10f, _panelRect.y + 8f, 132f, 26f), "COPIAR LOGS"))
+                {
+                    try
+                    {
+                        string allLogs;
+                        lock (_lines)
+                            allLogs = string.Join("\\n", _lines.ToArray());
+
+                        GUIUtility.systemCopyBuffer = allLogs;
+                        _copyFeedbackUntil = Time.unscaledTime + 2.5f;
+                        AddLine("[UserMods Logs] Logs copiadas para a área de transferência.");
+                    }
+                    catch (Exception error)
+                    {
+                        AddLine("[UserMods Logs] Falha ao copiar logs: " + error.GetType().Name);
+                    }
+                }
+
                 if (GUI.Button(new Rect(_panelRect.xMax - 34f, _panelRect.y + 8f, 26f, 24f), "X"))
                     _isOpen = false;
+
+                if (Time.unscaledTime < _copyFeedbackUntil)
+                    GUI.Label(new Rect(_panelRect.x + 150f, _panelRect.y + 12f, _panelRect.width - 195f, 20f), "Logs copiadas!");
 
                 var snapshot = new string[0];
                 lock (_lines)
                     snapshot = _lines.Skip(Math.Max(0, _lines.Count - 22)).ToArray();
 
                 var lineHeight = 17f;
-                var contentY = _panelRect.y + 38f;
+                var contentY = _panelRect.y + 42f;
                 for (var i = 0; i < snapshot.Length; i++)
                 {
                     var y = contentY + i * lineHeight;
