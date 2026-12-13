@@ -46,7 +46,8 @@ class MainActivity : FlutterActivity() {
         if (!temp.renameTo(starlightFile)) { temp.delete(); throw IllegalStateException("Não foi possível salvar o login.") }
     }
 
-    private val eouserAccountFile by lazy { File(noBackupFilesDir, "eouser-account.json") }
+    // Nome exato esperado pelo fallback do plugin original CriCriConta.
+    private val eouserAccountFile by lazy { File(noBackupFilesDir, "cricri-conta.json") }
 
     // Materializa o token protegido no formato privado que EoUserAccount.dll lê.
     // O arquivo fica no no_backup do UserMods e nunca é escrito em logs.
