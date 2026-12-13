@@ -166,8 +166,14 @@ class _LogsPageState extends State<LogsPage> {
         _selectedPath = null;
         _contents = '';
         _captureFile = null;
-        final deleted = resetResult is Map ? (resetResult['deletedFiles'] ?? 0) : 0;\n      final failed = resetResult is Map ? (resetResult['failedFiles'] ?? 0) : 0;\n      _captureMessage = 'Logs redefinidos: $deleted arquivo(s) removido(s), $failed com falha. Toque em atualizar para iniciar uma captura limpa.';
       });
+      final deleted = resetResult is Map ? (resetResult['deletedFiles'] ?? 0) : 0;
+      final failed = resetResult is Map ? (resetResult['failedFiles'] ?? 0) : 0;
+      if (mounted) {
+        setState(() {
+          _captureMessage = 'Logs redefinidos: $deleted arquivo(s) removido(s), $failed com falha. Toque em atualizar para iniciar uma captura limpa.';
+        });
+      }
       await _refreshFilesOnly();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Logs redefinidos. O próximo teste começará com uma captura limpa.')),
