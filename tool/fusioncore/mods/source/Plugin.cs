@@ -61,8 +61,34 @@ namespace EoUserMods.Account
             InstallPrefix(harmony, playGames,
                 method => method.Name == "Authenticate" &&
                           method.GetParameters().Any(parameter => parameter.ParameterType.Name == "SignInInteractivity") &&
-                          method.GetParameters().Any(parameter => HasInvokeMethod(parameter.ParameterType)),
+                          method.GetParameters().Length >= 2,
                 nameof(RespondAuthenticate), "PlayGamesPlatform.Authenticate(SignInInteractivity, …)");
+
+            // EOSManager in this Among Us build calls AndroidClient directly
+            // (visible in the game's stack trace), bypassing the platform facade.
+            // Patch the concrete client too, otherwise the native Google sign-in
+            // still runs and can fail with GmsClient status 17.
+            var androidClient = AccessTools.TypeByName("GooglePlayGames.Android.AndroidClient");
+            if (androidClient == null)
+            {
+                _instance?.Log.LogWarning("[account] AndroidClient não foi encontrado; interceptação direta do cliente Play Games indisponível.");
+            }
+            else
+            {
+                InstallPrefix(harmony, androidClient,
+                    method => method.Name == "GetIdToken" && method.ReturnType == typeof(string) && method.GetParameters().Length == 0,
+                    nameof(DeliverToken), "AndroidClient.GetIdToken");
+
+                InstallPrefix(harmony, androidClient,
+                    method => method.Name == "IsAuthenticated" && method.ReturnType == typeof(bool) && method.GetParameters().Length == 0,
+                    nameof(ReportAuthenticated), "AndroidClient.IsAuthenticated");
+
+                InstallPrefix(harmony, androidClient,
+                    method => method.Name == "Authenticate" &&
+                              method.GetParameters().Length >= 2 &&
+                              method.GetParameters()[0].ParameterType == typeof(bool),
+                    nameof(RespondAuthenticate), "AndroidClient.Authenticate(Boolean, …)");
+            }
 
             var eosManager = AccessTools.TypeByName("EOSManager");
             if (eosManager != null)
