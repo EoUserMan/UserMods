@@ -815,11 +815,81 @@ class OptimizationPage extends StatefulWidget {
 }
 
 class _OptimizationPageState extends State<OptimizationPage> {
-  final Map<String, bool> enabled = {
-    'Animações reduzidas no app': false,
-    'Atualizações em segundo plano': false,
-    'Alertas de manutenção': true,
-  };
+  static const _graphicsKey = 'usermods_graphics_profile';
+  static const _fpsKey = 'usermods_fps_target';
+  static const _reducedUiKey = 'usermods_reduce_ui_animations';
+  static const _backgroundKey = 'usermods_limit_background_refresh';
+  String _graphics = 'default';
+  int _fps = 60;
+  bool _reducedUiAnimations = false;
+  bool _limitBackgroundRefresh = true;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      final graphics = prefs.getString(_graphicsKey) ?? 'default';
+      _graphics = const ['default', 'fast', 'beautiful'].contains(graphics) ? graphics : 'default';
+      final fps = prefs.getInt(_fpsKey) ?? 60;
+      _fps = const [60, 90, 120, 0].contains(fps) ? fps : 60;
+      _reducedUiAnimations = prefs.getBool(_reducedUiKey) ?? false;
+      _limitBackgroundRefresh = prefs.getBool(_backgroundKey) ?? true;
+      _loading = false;
+    });
+  }
+
+  Future<void> _saveString(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, value);
+  }
+
+  Future<void> _saveInt(String key, int value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(key, value);
+  }
+
+  Future<void> _saveBool(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
+  }
+
+  Widget _graphicsOption(String value, String title, String subtitle, IconData icon) {
+    final selected = _graphics == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () async {
+        setState(() => _graphics = value);
+        await _saveString(_graphicsKey, value);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white.withValues(alpha: .10) : panel,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? Colors.white70 : Colors.white12),
+        ),
+        child: Row(children: [
+          Icon(icon, color: selected ? Colors.white : Colors.white54, size: 22),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 3),
+            Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+          ])),
+          Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: selected ? Colors.white : Colors.white38, size: 20),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -827,54 +897,84 @@ class _OptimizationPageState extends State<OptimizationPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PageTitle(title: 'Optimization', subtitle: 'Ferramentas e ajustes de desempenho.'),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF173B49), Color(0xFF20234A)]),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.speed_rounded, color: cyan, size: 38),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Central de otimização', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                      SizedBox(height: 4),
-                      Text('Ajustes seguros do próprio aplicativo.', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    ],
-                  ),
+          const PageTitle(title: 'Optimization', subtitle: 'Perfis gráficos e preferências de desempenho.'),
+          const SizedBox(height: 18),
+          if (_loading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(28),
+              child: CircularProgressIndicator(color: Colors.white),
+            ))
+          else ...[
+            const SectionHeading(title: 'Qualidade gráfica'),
+            const SizedBox(height: 10),
+            _graphicsOption('default', 'Gráficos Desligados', 'Usa os gráficos padrões do Among Us, sem forçar alterações.', Icons.tune),
+            _graphicsOption('fast', 'Gráficos Rápidos', 'Perfil de prioridade para desempenho e menor carga gráfica.', Icons.speed_rounded),
+            _graphicsOption('beautiful', 'Gráficos Bonitos', 'Perfil de prioridade para qualidade visual.', Icons.auto_awesome),
+            const SizedBox(height: 14),
+            const SectionHeading(title: 'FPS Unlocker'),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Limite desejado de FPS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final option in const [60, 90, 120, 0])
+                    ChoiceChip(
+                      label: Text(option == 0 ? 'Ilimitado' : '$option FPS'),
+                      selected: _fps == option,
+                      onSelected: (_) async {
+                        setState(() => _fps = option);
+                        await _saveInt(_fpsKey, option);
+                      },
+                      selectedColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: _fps == option ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      backgroundColor: panelLight,
+                      side: BorderSide(color: _fps == option ? Colors.white : Colors.white24),
+                    ),
+                ]),
+                const SizedBox(height: 9),
+                const Text(
+                  'A preferência fica salva. O desbloqueio efetivo dentro do Among Us exige integração com o runtime do jogo e suporte da tela/aparelho.',
+                  style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4),
                 ),
-              ],
+              ]),
             ),
-          ),
-          const SizedBox(height: 22),
-          const SectionHeading(title: 'Ajustes disponíveis'),
-          const SizedBox(height: 8),
-          ...enabled.keys.map((label) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: cyan,
-                title: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                  label == 'Animações reduzidas no app'
-                      ? 'Reduz efeitos visuais dentro do UserMods.'
-                      : label == 'Atualizações em segundo plano'
-                          ? 'Preferência para futuras verificações automáticas.'
-                          : 'Lembretes sobre atualizações e manutenção.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: .52), fontSize: 11),
-                ),
-                value: enabled[label]!,
-                onChanged: (value) => setState(() => enabled[label] = value),
-              )),
-          const SizedBox(height: 12),
-          const InfoNote(
-            icon: Icons.shield_outlined,
-            text: 'No Android, o UserMods não promete aumentar FPS nem limpar a memória de outros apps. Otimizações avançadas dependerão de recursos reais e das permissões permitidas pelo sistema.',
-          ),
+            const SizedBox(height: 16),
+            const SectionHeading(title: 'Otimizações do UserMods'),
+            const SizedBox(height: 5),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: Colors.white,
+              title: const Text('Reduzir animações do aplicativo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Diminui efeitos visuais na interface do UserMods.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              value: _reducedUiAnimations,
+              onChanged: (value) async {
+                setState(() => _reducedUiAnimations = value);
+                await _saveBool(_reducedUiKey, value);
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: Colors.white,
+              title: const Text('Limitar atualizações em segundo plano', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Salva a preferência para reduzir tarefas automáticas do launcher.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              value: _limitBackgroundRefresh,
+              onChanged: (value) async {
+                setState(() => _limitBackgroundRefresh = value);
+                await _saveBool(_backgroundKey, value);
+              },
+            ),
+            const SizedBox(height: 12),
+            const InfoNote(
+              icon: Icons.info_outline_rounded,
+              text: 'Os perfis e o limite de FPS já podem ser escolhidos e ficam salvos no UserMods. Eles ainda não alteram o renderizador do Among Us: isso requer hooks compatíveis no FusionCore/IL2CPP. Não vou apresentar uma opção visual como se o FPS já estivesse desbloqueado.',
+            ),
+          ],
         ],
       ),
     );
