@@ -68,15 +68,10 @@ import sys
 from pathlib import Path
 p = Path(sys.argv[1])
 s = p.read_text()
-block = '''                if (target.hasExtra(InstrumentationHooks.EXTRA_FUSION_CONFIG)) {
-                    ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-                    Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
-                    decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));
-                }
-'''
-if block not in s:
-    raise SystemExit("Expected FusionCore loading overlay injection was not found; refusing to silently skip removal")
-s = s.replace(block, "                // UserMods intentionally disables the floating FusionCore loading overlay.\\n", 1)
+line = "                    decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));"
+if line not in s:
+    raise SystemExit("Expected FusionCore loading overlay call was not found")
+s = s.replace(line, "                    // UserMods: floating loading overlay disabled.", 1)
 p.write_text(s)
 PYNOLOADER
 
