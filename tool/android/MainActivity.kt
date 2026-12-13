@@ -315,22 +315,32 @@ class MainActivity : FlutterActivity() {
                             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
                                 .format(java.util.Date())
                             val logcat = try {
+                                val outputFile = File(cacheDir, "usermods-logcat-capture.tmp")
                                 val process = ProcessBuilder("logcat", "-b", "all", "-d", "-v", "threadtime", "-t", "2500")
-                                    .redirectErrorStream(true).start()
+                                    .redirectErrorStream(true).redirectOutput(outputFile).start()
                                 if (!process.waitFor(6, TimeUnit.SECONDS)) {
                                     process.destroyForcibly()
+                                    outputFile.delete()
                                     "Falha: timeout ao consultar Logcat."
                                 } else {
-                                    process.inputStream.bufferedReader().use { it.readText() }
+                                    val captured = if (outputFile.exists()) outputFile.readText() else ""
+                                    outputFile.delete()
+                                    captured
                                 }
                             } catch (firstError: Exception) {
                                 try {
+                                    val fallbackFile = File(cacheDir, "usermods-logcat-fallback.tmp")
                                     val fallback = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "2500")
-                                        .redirectErrorStream(true).start()
+                                        .redirectErrorStream(true).redirectOutput(fallbackFile).start()
                                     if (!fallback.waitFor(4, TimeUnit.SECONDS)) {
                                         fallback.destroyForcibly()
+                                        fallbackFile.delete()
                                         "Falha: timeout no Logcat alternativo."
-                                    } else fallback.inputStream.bufferedReader().use { it.readText() }
+                                    } else {
+                                        val captured = if (fallbackFile.exists()) fallbackFile.readText() else ""
+                                        fallbackFile.delete()
+                                        captured
+                                    }
                                 } catch (secondError: Exception) {
                                     "Logcat indisponível: ${secondError.javaClass.simpleName}"
                                 }
@@ -347,17 +357,17 @@ class MainActivity : FlutterActivity() {
                                 }.take(12).map { file ->
                                     try {
                                         val content = file.readText()
-                                        "\\n===== ARQUIVO: ${file.absolutePath} =====\\n" +
+                                        "\n===== ARQUIVO: ${file.absolutePath} =====\n" +
                                             content.takeLast(220000)
                                     } catch (readError: Exception) {
-                                        "\\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
+                                        "\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
                                     }
                                 }.toList()
-                            }.joinToString("\\n")
-                            val output = "===== DIAGNÓSTICO USERMODS: $stamp =====\\n" +
-                                "Coleta: Logcat (buffers acessíveis) + arquivos privados do FusionCore/BepInEx.\\n" +
-                                "Tags importantes: UserModsAuth, Unity, BepInEx, FusionCore, Games, PlayGames.\\n\\n" +
-                                "===== LOGCAT =====\\n" + logcat + "\\n\\n===== LOGS LOCAIS =====\\n" + fileLogs
+                            }.joinToString("\n")
+                            val output = "===== DIAGNÓSTICO USERMODS: $stamp =====\n" +
+                                "Coleta: Logcat (buffers acessíveis) + arquivos privados do FusionCore/BepInEx.\n" +
+                                "Tags importantes: UserModsAuth, Unity, BepInEx, FusionCore, Games, PlayGames.\n\n" +
+                                "===== LOGCAT =====\n" + logcat + "\n\n===== LOGS LOCAIS =====\n" + fileLogs
                             result.success(output.takeLast(650000))
                         } catch (error: Exception) {
                             result.error("LOG_READ_FAILED", error.message, null)
