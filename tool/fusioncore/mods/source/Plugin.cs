@@ -133,14 +133,16 @@ namespace EoUserMods.Account
                 var ageType = AppDomain.CurrentDomain.GetAssemblies()
                     .SelectMany(SafeGetTypes)
                     .FirstOrDefault(type => string.Equals(type.Name, "PlayerAgeData", StringComparison.Ordinal));
+                // Patch PlayerData independently: OnLoadComplete is the point after
+                // the saved PlayerAgeData JSON has been decrypted and assigned.
+                InstallPlayerDataAgeBridge(harmony);
                 if (ageType == null)
                 {
-                    _instance?.Log.LogWarning("[age] tipo PlayerAgeData não encontrado no carregamento inicial; integração não aplicada.");
+                    _instance?.Log.LogWarning("[age] tipo PlayerAgeData não encontrado no carregamento inicial; ponte pós-PlayerData mantida para diagnóstico.");
                     return;
                 }
 
                 _instance?.Log.LogInfo("[age] PlayerAgeData encontrado: " + ageType.FullName);
-                InstallPlayerDataAgeBridge(harmony);
                 var methods = ageType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
                                                  BindingFlags.Instance | BindingFlags.Static);
                 var patched = 0;
