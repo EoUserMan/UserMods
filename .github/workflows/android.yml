@@ -98,21 +98,36 @@ jobs:
           chmod +x tool/fusioncore/build-account-plugin.sh
           tool/fusioncore/build-account-plugin.sh
 
-      - name: Add Android internet permission
+      - name: Add Android internet permission and PostHog metadata
         shell: bash
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: https://us.i.posthog.com
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
-          if 'android.permission.INTERNET' not in s:
-              s = s.replace('<manifest', '<manifest', 1)
-              pos = s.find('>') + 1
-              s = s[:pos] + '\n' + permission + s[pos:]
+          if "android.permission.INTERNET" not in s:
+              pos = s.find(">") + 1
+              s = s[:pos] + "\n" + permission + s[pos:]
+          token = os.environ.get("POSTHOG_API_KEY", "").strip()
+          host = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com").strip()
+          if token:
+              metadata = (
+                  f'        <meta-data android:name="com.posthog.posthog.PROJECT_TOKEN" android:value="{token}" />\n'
+                  f'        <meta-data android:name="com.posthog.posthog.POSTHOG_HOST" android:value="{host}" />\n'
+                  '        <meta-data android:name="com.posthog.posthog.CAPTURE_APPLICATION_LIFECYCLE_EVENTS" android:value="true" />\n'
+              )
+              if "com.posthog.posthog.PROJECT_TOKEN" not in s:
+                  s = s.replace("</application>", metadata + "    </application>", 1)
+              print("PostHog Android native exception capture configured.")
+          else:
+              print("POSTHOG_API_KEY is not configured; PostHog stays disabled in this release build.")
           p.write_text(s)
           PY
-
       - name: Apply original UserMods launcher icon
         shell: bash
         run: |
@@ -214,7 +229,13 @@ jobs:
         run: flutter test
 
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: https://us.i.posthog.com
+        run: |
+          flutter build apk --release \
+            --dart-define=POSTHOG_API_KEY="$POSTHOG_API_KEY" \
+            --dart-define=POSTHOG_HOST="$POSTHOG_HOST"
 
       - name: Name versioned APK
         shell: bash
