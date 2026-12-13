@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Parses the Innersloth Google Play handoff URL. Reading JWT claims gives
+/// Parses the Google credential returned by Innersloth's official account merge. Reading JWT claims gives
 /// an expiry countdown; it does not verify the JWT signature or authenticate.
 class AccountPage extends StatefulWidget {
   final String? initialSharedText;
@@ -14,7 +14,7 @@ class AccountPage extends StatefulWidget {
 }
 
 class _AccountPageState extends State<AccountPage> {
-  static const _expiryKey = 'starlight_google_play_expiry_epoch';
+  static const _expiryKey = 'innersloth_account_token_expiry_epoch';
   static const MethodChannel _shareMethods = MethodChannel('com.eouser.usermods/share');
   static const EventChannel _shareEvents = EventChannel('com.eouser.usermods/share/events');
   static const MethodChannel _starlight = MethodChannel('com.eouser.usermods/starlight');
@@ -24,7 +24,7 @@ class _AccountPageState extends State<AccountPage> {
   StreamSubscription<dynamic>? _shareSubscription;
   DateTime? _expiresAt;
   Duration _remaining = Duration.zero;
-  String _message = 'Nenhum link Starlight processado neste aparelho.';
+  String _message = 'Nenhuma conta Innersloth conectada neste aparelho.';
   bool _loading = true;
 
   @override
@@ -53,7 +53,7 @@ class _AccountPageState extends State<AccountPage> {
   void _acceptSharedLink(String value) {
     if (!mounted) return;
     _linkController.text = value.trim();
-    setState(() => _message = 'Link recebido pelo compartilhamento. Analisando a expiração...');
+    setState(() => _message = 'Retorno recebido da Innersloth. Analisando a credencial...');
     _registerLink(source: 'compartilhamento');
   }
 
@@ -74,7 +74,7 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _remaining = left.isNegative ? Duration.zero : left;
       if (left.isNegative) {
-        _message = 'O token Google Play expirou. Faça o Merge Google Play novamente.';
+        _message = 'A credencial da Innersloth expirou. Conecte a conta novamente.';
       }
     });
   }
@@ -129,10 +129,10 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _openAccountSite() async {
     try {
-      await _starlight.invokeMethod<bool>('openGoogleLogin');
+      await _starlight.invokeMethod<bool>('openInnerslothLogin');
       if (mounted) {
         setState(() => _message =
-            'Login iniciado no Google. Conclua o acesso na página oficial da Innersloth e compartilhe o link de retorno com o UserMods.');
+            'Página oficial da Innersloth aberta. Faça o Merge Google Play e toque no ✓ no topo para concluir o login.');
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -143,7 +143,7 @@ class _AccountPageState extends State<AccountPage> {
     } on MissingPluginException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Atualize o UserMods para usar o login Google compatível.')),
+          const SnackBar(content: Text('Atualize o UserMods para usar o botão de conclusão do login Innersloth.')),
         );
       }
     }
@@ -169,12 +169,12 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _registerLink({String source = 'link colado'}) async {
     final raw = _linkController.text.trim();
     if (raw.isEmpty) {
-      setState(() => _message = 'Cole o endereço completo de accounts.innersloth.com após o Merge Google Play.');
+      setState(() => _message = 'Cole o endereço de retorno da Innersloth após concluir o Merge, se precisar usar o modo manual.');
       return;
     }
     final expiry = _readExpiry(raw);
     if (expiry == null) {
-      setState(() => _message = 'Link inválido ou incompleto. Use o link de retorno oficial da Innersloth com store=google e token.');
+      setState(() => _message = 'Retorno inválido ou incompleto. Volte à página oficial da Innersloth e toque no ✓ depois do Merge.');
       return;
     }
     final normalizedLink = _extractInnerslothUrl(raw);
@@ -185,12 +185,12 @@ class _AccountPageState extends State<AccountPage> {
     final parsedUri = Uri.parse(normalizedLink);
     final token = parsedUri.queryParameters['token'];
     if (token == null || token.isEmpty) {
-      setState(() => _message = 'O link não contém o token Google Play.');
+      setState(() => _message = 'O retorno não contém a credencial esperada pela integração do Among Us.');
       return;
     }
     final date = DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
     if (!date.isAfter(DateTime.now())) {
-      setState(() => _message = 'O token Google Play deste link já expirou. Faça o Merge Google Play novamente.');
+      setState(() => _message = 'A credencial deste retorno já expirou. Conecte a conta novamente.');
       return;
     }
     try {
@@ -208,7 +208,7 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _expiresAt = date;
       _remaining = date.difference(DateTime.now());
-      _message = 'Login Google Play recebido e guardado criptografado neste aparelho por $source. O runtime do Among Us ainda precisa consumir o token e confirmar a autenticação com a Epic.';
+      _message = 'Credencial recebida pelo fluxo oficial da Innersloth e guardada criptografada neste aparelho por $source. O runtime do Among Us ainda precisa consumi-la e confirmar a autenticação com a Epic.';
     });
   }
 
@@ -220,7 +220,7 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _expiresAt = null;
       _remaining = Duration.zero;
-      _message = 'Nenhum prazo de token registrado.';
+      _message = 'Nenhuma credencial de conta registrada.';
     });
   }
 
@@ -254,24 +254,24 @@ class _AccountPageState extends State<AccountPage> {
   Widget build(BuildContext context) {
     final active = _expiresAt != null && _remaining > Duration.zero;
     return Scaffold(
-      appBar: AppBar(title: const Text('Conta Starlight')),
+      appBar: AppBar(title: const Text('Conta Innersloth')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const Icon(Icons.account_circle_outlined, size: 64),
           const SizedBox(height: 12),
-          const Text('Login pelo método Google Play',
+          const Text('Login oficial da Innersloth',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Entre pelo fluxo oficial Google Play da Innersloth. Ao concluir, compartilhe o link de retorno com UserMods ou cole o endereço completo aqui. O plugin de jogo usa o mesmo formato de token do CriCri Mods.',
+            'Entre pela página oficial de gerenciamento de conta da Innersloth. Depois de concluir o Merge Google Play, toque no ✓ da barra superior para entregar o retorno diretamente ao UserMods. O plugin do jogo usa a credencial no formato compatível com CriCri Mods.',
             textAlign: TextAlign.center),
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: _openAccountSite,
             icon: const Icon(Icons.open_in_new),
-            label: const Text('Abrir Innersloth — Merge Google Play')),
+            label: const Text('Entrar pela Innersloth')),
           const SizedBox(height: 20),
           TextField(
             controller: _linkController,
@@ -279,7 +279,7 @@ class _AccountPageState extends State<AccountPage> {
             maxLines: 4,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              labelText: 'Link da Innersloth',
+              labelText: 'Retorno da Innersloth (manual)',
               hintText: 'Cole o endereço completo da página Account Management...')),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -290,7 +290,7 @@ class _AccountPageState extends State<AccountPage> {
           OutlinedButton.icon(
             onPressed: () => _registerLink(),
             icon: const Icon(Icons.timer_outlined),
-            label: const Text('Analisar link e iniciar timer')),
+            label: const Text('Analisar retorno manual')),
           const SizedBox(height: 22),
           Card(
             child: Padding(
@@ -322,7 +322,7 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Limpar prazo salvo')),
           const SizedBox(height: 8),
           const Text(
-            'O token fica criptografado no Android Keystore. Antes de iniciar o jogo, o UserMods prepara o arquivo privado no formato que o CriCriConta/EoUserAccount lê. O jogo ainda precisa confirmar a autenticação com a Epic.',
+            'A credencial fica criptografada no Android Keystore. Antes de iniciar o jogo, o UserMods prepara o arquivo privado no formato que EoUserAccount lê. O jogo ainda precisa confirmar a autenticação com a Epic.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
