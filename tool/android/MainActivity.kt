@@ -99,16 +99,24 @@ class MainActivity : FlutterActivity() {
         }
         canvas.drawPath(check, paint)
         val action = android.os.Bundle().apply {
-            putParcelable("androidx.browser.customtabs.customaction.ICON", icon)
-            putString("androidx.browser.customtabs.customaction.DESCRIPTION", "Entrar na conta")
-            putParcelable("androidx.browser.customtabs.customaction.PENDING_INTENT", pending)
+            putParcelable("android.support.customtabs.customaction.ICON", icon)
+            putString("android.support.customtabs.customaction.DESCRIPTION", "Entrar na conta")
+            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
         }
+        val menuItem = android.os.Bundle().apply {
+            putString("android.support.customtabs.customaction.MENU_ITEM_TITLE", "Entrar na conta")
+            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
+        }
+        val menuItems = arrayListOf(menuItem)
         val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
-            putExtra("androidx.browser.customtabs.extra.TITLE_VISIBILITY", 1)
-            putExtra("androidx.browser.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
-            putExtra("androidx.browser.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
-            putExtra("androidx.browser.customtabs.extra.TINT_ACTION_BUTTON", false)
-            putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2)
+            // Use the exact Custom Tabs protocol keys used by CriCri Mods.
+            putExtra("android.support.customtabs.extra.SESSION", null as android.os.IBinder?)
+            putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+            putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
+            putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
+            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", false)
+            putParcelableArrayListExtra("android.support.customtabs.extra.MENU_ITEMS", menuItems)
+            putExtra("android.support.customtabs.extra.SHARE_STATE", 2)
         }
         startActivity(intent)
     }
