@@ -75,7 +75,16 @@ class MainActivity : FlutterActivity() {
     private fun openInnerslothAccountManagement() {
         getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit()
             .putLong(loginRequestKey, System.currentTimeMillis()).apply()
-        val url = Uri.parse("https://accounts.innersloth.com/")
+        // Match CriCri's exact official Google merge URL. Opening the account site's
+        // generic home page does not reliably start the Google Play merge flow.
+        val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
+        val loginUrl = "https://accounts.google.com/o/oauth2/v2/auth" +
+            "?client_id=" + Uri.encode(googleClientId) +
+            "&redirect_uri=" + Uri.encode("https://accounts.innersloth.com/google") +
+            "&response_type=code" +
+            "&scope=" + Uri.encode("openid profile") +
+            "&prompt=select_account"
+        val url = Uri.parse(loginUrl)
         val callback = Intent(this, MainActivity::class.java)
             .setAction("com.eouser.usermods.ACTION_INNERSLOTH_LOGIN")
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
