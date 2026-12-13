@@ -88,11 +88,12 @@ class MainActivity : FlutterActivity() {
         val callback = Intent(this, MainActivity::class.java)
             .setAction("com.eouser.usermods.ACTION_INNERSLOTH_LOGIN")
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pending = android.app.PendingIntent.getActivity(
-            this, 4721, callback,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
-        )
-        val icon = android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)
+        val pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
+        // Igual ao CriCri: o navegador preenche o dataString do callback com a URL atual.
+        val pending = android.app.PendingIntent.getActivity(this, 7, callback, pendingFlags)
+        val iconSize = (24 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val icon = android.graphics.Bitmap.createBitmap(iconSize, iconSize, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(icon)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
@@ -101,12 +102,16 @@ class MainActivity : FlutterActivity() {
             strokeCap = android.graphics.Paint.Cap.ROUND
             strokeJoin = android.graphics.Paint.Join.ROUND
         }
+        val scale = iconSize / 48f
+        canvas.save()
+        canvas.scale(scale, scale)
         val check = android.graphics.Path().apply {
             moveTo(8f, 25f)
             lineTo(19f, 36f)
             lineTo(41f, 11f)
         }
         canvas.drawPath(check, paint)
+        canvas.restore()
         val action = android.os.Bundle().apply {
             putParcelable("android.support.customtabs.customaction.ICON", icon)
             putString("android.support.customtabs.customaction.DESCRIPTION", "Entrar na conta")
@@ -126,9 +131,9 @@ class MainActivity : FlutterActivity() {
             putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
             putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
             putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
-            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", false)
+            // CriCri ativa o tint do ícone e oferece o mesmo comando também no menu ⋮.
+            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", true)
             putParcelableArrayListExtra("android.support.customtabs.extra.MENU_ITEMS", menuItems)
-            putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2)
         }
         startActivity(intent)
     }
