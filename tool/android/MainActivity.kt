@@ -134,7 +134,7 @@ class MainActivity : FlutterActivity() {
     private fun logPlayGamesEnvironment() {
         Log.i("UserModsAuth", "Preparando FusionCore: pacote hospedeiro=" + packageName + "; alvo=" + amongUsPackage + "; Android=" + Build.VERSION.SDK_INT)
         logPackageIdentity("UserMods", packageName)
-        logPackageIdentity("AmongUs", amongUsPackage)
+        logPackageIdentity("com.innersloth.spacemafia", amongUsPackage)
         logPackageIdentity("GooglePlayServices", "com.google.android.gms")
         logPackageIdentity("GooglePlayGames", "com.google.android.play.games")
     }
@@ -340,10 +340,10 @@ class MainActivity : FlutterActivity() {
                             // java_crash_*.txt directly in getExternalFilesDir(null).
                             val externalRoot = getExternalFilesDir(null)
                             val runtimeDir = getDir("fusion_runtime", MODE_PRIVATE)
-                            val bepInExDir = externalRoot?.let { File(it, "AmongUs/BepInEx") }
+                            val bepInExDir = externalRoot?.let { File(it, "com.innersloth.spacemafia/BepInEx") }
                             val localFiles = listOfNotNull(
                                 runtimeDir,
-                                externalRoot?.let { File(it, "AmongUs") },
+                                externalRoot?.let { File(it, "com.innersloth.spacemafia") },
                                 bepInExDir,
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
@@ -390,7 +390,7 @@ class MainActivity : FlutterActivity() {
                             val externalRoot = getExternalFilesDir(null)
                             val directories = listOfNotNull(
                                 getDir("fusion_runtime", MODE_PRIVATE),
-                                externalRoot?.let { File(it, "AmongUs/BepInEx") },
+                                externalRoot?.let { File(it, "com.innersloth.spacemafia/BepInEx") },
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
                                 File(filesDir, "virtual-environment/BepInEx")
