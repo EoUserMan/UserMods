@@ -335,20 +335,33 @@ class MainActivity : FlutterActivity() {
                                     "Logcat indisponível: ${secondError.javaClass.simpleName}"
                                 }
                             }
-                            val localFiles = listOf(
+                            // FusionCore/CriCri stores its runtime logs in app-specific EXTERNAL storage,
+                            // not in filesDir/virtual-environment. CrashDetector writes exit_info_*.txt and
+                            // java_crash_*.txt directly in getExternalFilesDir(null).
+                            val externalRoot = getExternalFilesDir(null)
+                            val localFiles = listOfNotNull(
+                                externalRoot,
+                                externalRoot?.let { File(it, "AmongUs/BepInEx") },
+                                externalRoot?.let { File(it, "AmongUs") },
+                                File(filesDir, "fusion_runtime"),
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
                                 File(filesDir, "virtual-environment/BepInEx")
-                            )
-                            val fileLogs = localFiles.filter { it.exists() }.flatMap { dir ->
-                                dir.walkTopDown().filter { file ->
-                                    file.isFile && (file.extension.equals("log", true) ||
-                                        (dir.name.equals("logs", true) && file.extension.equals("txt", true)))
-                                }.take(12).map { file ->
+                            ).distinctBy { it.absolutePath }
+                            val seenLogPaths = hashSetOf<String>()
+                            val fileLogs = localFiles.filter { it.exists() && it.isDirectory }.flatMap { dir ->
+                                // Bound the walk: the external root also contains copied Unity game data.
+                                dir.walkTopDown().take(5000).filter { file ->
+                                    file.isFile &&
+                                        (file.extension.equals("log", true) ||
+                                         file.extension.equals("txt", true) ||
+                                         file.extension.equals("out", true)) &&
+                                        seenLogPaths.add(file.absolutePath)
+                                }.take(40).map { file ->
                                     try {
-                                        val content = file.readText()
-                                        "\n===== ARQUIVO: ${file.absolutePath} =====\n" +
-                                            content.takeLast(220000)
+                                        val content = file.inputStream().bufferedReader().use { it.readText() }
+                                        "\n===== ARQUIVO: ${file.absolutePath} (${file.length()} bytes) =====\n" +
+                                            content.takeLast(350000)
                                     } catch (readError: Exception) {
                                         "\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
                                     }
