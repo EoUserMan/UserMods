@@ -74,11 +74,62 @@ class _UserModsShellState extends State<UserModsShell> {
       if (value is String && value.trim().isNotEmpty) _openStarlightAccount(value);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _ensureBirthDate();
+      if (!mounted) return;
       try {
         final shared = await _shareMethods.invokeMethod<String>('getSharedText');
         if (shared != null && shared.trim().isNotEmpty) _openStarlightAccount(shared);
       } catch (_) {}
     });
+  }
+
+  static const String _birthDateKey = 'usermods_birth_date_v1';
+
+  Future<void> _ensureBirthDate() async {
+    final prefs = await SharedPreferences.getInstance();
+    if ((prefs.getString(_birthDateKey) ?? '').isNotEmpty || !mounted) return;
+
+    DateTime? selectedDate;
+    while (mounted && selectedDate == null) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF171717),
+          title: const Text('Data de nascimento'),
+          content: const Text(
+            'Antes de continuar, informe sua data de nascimento real. '
+            'O UserMods pretende usar essa informação na integração com o Among Us. '
+            'Ela será salva neste aparelho. Não informe uma data fictícia.',
+            style: TextStyle(color: Colors.white70, height: 1.45),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Escolher data'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      final now = DateTime.now();
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: DateTime(now.year - 18, now.month, now.day > 28 ? 28 : now.day),
+        firstDate: DateTime(1900),
+        lastDate: now,
+        helpText: 'Selecione sua data de nascimento',
+        cancelText: 'Cancelar',
+        confirmText: 'Confirmar',
+      );
+      if (picked != null) selectedDate = picked;
+    }
+    if (selectedDate != null) {
+      final isoDate = '${selectedDate!.year.toString().padLeft(4, '0')}-'
+          '${selectedDate!.month.toString().padLeft(2, '0')}-'
+          '${selectedDate!.day.toString().padLeft(2, '0')}';
+      await prefs.setString(_birthDateKey, isoDate);
+    }
   }
 
   Future<void> _openStarlightAccount([String? sharedText]) async {
