@@ -246,6 +246,12 @@ namespace EoUserMods.Account
                 return true;
             }
 
+            if (_authenticateAnswered)
+            {
+                _instance?.Log.LogInfo("[account] Authenticate repetido depois do sucesso; ignorando a repetição.");
+                return false;
+            }
+
             try
             {
                 // The callback can be a regular .NET delegate or an IL2CPP wrapper.
