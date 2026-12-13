@@ -96,13 +96,31 @@ namespace EoUserMods.Account
             var eosManager = AccessTools.TypeByName("EOSManager");
             if (eosManager != null)
             {
-                InstallPrefix(harmony, eosManager,
-                    method => method.Name == "StartInitialLoginFlow",
-                    nameof(MarkFullAccount), "EOSManager.StartInitialLoginFlow");
+                try
+                {
+                    // StartInitialLoginFlow runs before Player.Account is fully loaded.
+                    // Change LoginStatus only after EOS has processed Google's callback.
+                    var authenticated = eosManager.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                                               BindingFlags.Instance | BindingFlags.Static)
+                        .FirstOrDefault(method => method.Name == "OnGoogleAuthenticated");
+                    var postfix = typeof(Plugin).GetMethod(nameof(MarkFullAccount),
+                        BindingFlags.NonPublic | BindingFlags.Static);
+                    if (authenticated == null || postfix == null)
+                        Log.LogError("[UserMods Auth] EOSManager.OnGoogleAuthenticated não encontrado; LoginStatus não será ajustado.");
+                    else
+                    {
+                        harmony.Patch(authenticated, postfix: new HarmonyMethod(postfix));
+                        Log.LogInfo("[UserMods Auth] Interceptação instalada: EOSManager.OnGoogleAuthenticated (postfix).");
+                    }
+                }
+                catch (Exception error)
+                {
+                    Log.LogError("[UserMods Auth] Falha ao interceptar OnGoogleAuthenticated: " + error.GetType().Name);
+                }
             }
             else
             {
-                Log.LogWarning("[account] EOSManager não foi encontrado; não foi possível aplicar o ajuste de LoginStatus.");
+                Log.LogWarning("[UserMods Auth] EOSManager não foi encontrado; ajuste de LoginStatus indisponível.");
             }
         }
 
@@ -122,6 +140,7 @@ namespace EoUserMods.Account
                 }
 
                 _instance?.Log.LogInfo("[age] PlayerAgeData encontrado: " + ageType.FullName);
+                InstallPlayerDataAgeBridge(harmony);
                 var methods = ageType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
                                                  BindingFlags.Instance | BindingFlags.Static);
                 var patched = 0;
@@ -180,6 +199,84 @@ namespace EoUserMods.Account
             }
         }
 
+        private static void InstallPlayerDataAgeBridge(Harmony harmony)
+        {
+            try
+            {
+                var playerDataType = AccessTools.TypeByName("AmongUs.Data.Player.PlayerData") ??
+                    AppDomain.CurrentDomain.GetAssemblies().SelectMany(SafeGetTypes)
+                        .FirstOrDefault(type => type.Name == "PlayerData");
+                if (playerDataType == null)
+                {
+                    _instance?.Log.LogError("[age] PlayerData não encontrado; não há como aplicar a data após a descriptografia.");
+                    return;
+                }
+
+                var targets = playerDataType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                                        BindingFlags.Instance)
+                    .Where(method => method.Name == "OnLoadComplete" && method.GetParameters().Length == 0)
+                    .ToArray();
+                var postfix = typeof(Plugin).GetMethod(nameof(ApplyPlayerDataBirthDatePostfix),
+                    BindingFlags.NonPublic | BindingFlags.Static);
+                if (targets.Length == 0 || postfix == null)
+                {
+                    _instance?.Log.LogError("[age] PlayerData.OnLoadComplete não encontrado; a data pode ser sobrescrita pelo JSON salvo.");
+                    return;
+                }
+
+                foreach (var target in targets)
+                    harmony.Patch(target, postfix: new HarmonyMethod(postfix));
+                _instance?.Log.LogInfo("[age] Ponte instalada após PlayerData.OnLoadComplete: " + targets.Length);
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogError("[age] Falha ao instalar ponte pós-carregamento de PlayerData: " + error.GetType().Name);
+            }
+        }
+
+        private static void ApplyPlayerDataBirthDatePostfix(object __instance)
+        {
+            if (__instance == null || !ReadUserBirthDate().HasValue) return;
+
+            try
+            {
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+                                           BindingFlags.Instance | BindingFlags.IgnoreCase;
+                var members = __instance.GetType().GetMembers(flags)
+                    .Where(member => member is FieldInfo || member is PropertyInfo)
+                    .ToArray();
+                foreach (var member in members)
+                {
+                    try
+                    {
+                        var declaredType = member is FieldInfo field ? field.FieldType :
+                            ((PropertyInfo)member).PropertyType;
+                        if (declaredType.Name != "PlayerAgeData" &&
+                            !member.Name.Contains("Age", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var value = member is FieldInfo f ? f.GetValue(__instance) :
+                            ((PropertyInfo)member).GetMethod != null
+                                ? ((PropertyInfo)member).GetValue(__instance) : null;
+                        if (value != null && value.GetType().Name == "PlayerAgeData")
+                        {
+                            _instance?.Log.LogInfo("[age] PlayerAgeData localizado em PlayerData." + member.Name +
+                                                   " após a descriptografia.");
+                            ApplyBirthDate(value);
+                            return;
+                        }
+                    }
+                    catch { }
+                }
+
+                _instance?.Log.LogError("[age] PlayerData.OnLoadComplete executou, mas nenhum membro PlayerAgeData foi localizado.");
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogError("[age] Erro ao localizar PlayerAgeData em PlayerData: " + error.GetType().Name);
+            }
+        }
+
         private static Type[] SafeGetTypes(Assembly assembly)
         {
             try { return assembly.GetTypes(); }
@@ -224,33 +321,44 @@ namespace EoUserMods.Account
                 var type = instance.GetType();
                 const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
                                            BindingFlags.Instance | BindingFlags.IgnoreCase;
-                var property = type.GetProperties(flags).FirstOrDefault(item =>
-                    item.Name.Equals("dateOfBirth", StringComparison.OrdinalIgnoreCase) && item.CanWrite);
-                if (property != null)
+                var appliedBirthDate = SetDateMember(instance, type, "dateOfBirth", birthDate.Value);
+                // The save model also carries a last-set marker; keep it initialized.
+                var appliedLatestSetDate = SetDateMember(instance, type, "latestSetDate", DateTime.UtcNow);
+                if (appliedBirthDate)
                 {
-                    if (TryConvertBirthDate(birthDate.Value, property.PropertyType, out var value))
-                    {
-                        property.SetValue(instance, value);
-                        _instance?.Log.LogInfo("[age] dataOfBirth aplicada ao PlayerAgeData a partir da data informada no UserMods.");
-                        return;
-                    }
-                }
-
-                var field = type.GetFields(flags).FirstOrDefault(item =>
-                    item.Name.Equals("dateOfBirth", StringComparison.OrdinalIgnoreCase) && !item.IsInitOnly);
-                if (field != null && TryConvertBirthDate(birthDate.Value, field.FieldType, out var fieldValue))
-                {
-                    field.SetValue(instance, fieldValue);
-                    _instance?.Log.LogInfo("[age] dateOfBirth aplicada ao PlayerAgeData a partir da data informada no UserMods.");
+                    _instance?.Log.LogInfo("[age] dateOfBirth aplicada após o carregamento de PlayerData; latestSetDate=" +
+                                            (appliedLatestSetDate ? "atualizada" : "não exposta como membro gravável") + ".");
                     return;
                 }
 
-                _instance?.Log.LogWarning("[age] PlayerAgeData existe, mas não encontrei membro gravável dateOfBirth compatível.");
+                _instance?.Log.LogError("[age] PlayerAgeData existe, mas não encontrei membro gravável dateOfBirth compatível.");
             }
             catch (Exception error)
             {
                 _instance?.Log.LogWarning("[age] não foi possível aplicar a data ao PlayerAgeData: " + error.GetType().Name);
             }
+        }
+
+        private static bool SetDateMember(object instance, Type type, string memberName, DateTime date)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+                                       BindingFlags.Instance | BindingFlags.IgnoreCase;
+            var property = type.GetProperties(flags).FirstOrDefault(item =>
+                item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) && item.CanWrite);
+            if (property != null && TryConvertBirthDate(date, property.PropertyType, out var propertyValue))
+            {
+                property.SetValue(instance, propertyValue);
+                return true;
+            }
+
+            var field = type.GetFields(flags).FirstOrDefault(item =>
+                item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) && !item.IsInitOnly);
+            if (field != null && TryConvertBirthDate(date, field.FieldType, out var fieldValue))
+            {
+                field.SetValue(instance, fieldValue);
+                return true;
+            }
+            return false;
         }
 
         private static bool TryConvertBirthDate(DateTime date, Type targetType, out object value)
@@ -442,7 +550,7 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
-                _instance?.Log.LogWarning("[UserMods Auth] Token ausente: liberando o fluxo original do Google Play Games. Se aparecer SignInRequest status 17, o Google Play Services não conseguiu conectar ao serviço de autenticação (GMS), e não é um erro de senha/conta Innersloth.");
+                _instance?.Log.LogWarning("[UserMods Auth] Authenticate não será interceptado porque o token local está em estado " + state + ". Se surgir status 17 (SIGN_IN_FAILED), o Google Play Games não autenticou o usuário; consulte também os logs de instalação da ponte e validação do token.");
                 return true;
             }
 
