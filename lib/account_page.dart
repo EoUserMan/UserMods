@@ -208,7 +208,7 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _expiresAt = date;
       _remaining = date.difference(DateTime.now());
-      _message = 'Credencial recebida pelo fluxo oficial da Innersloth e guardada criptografada neste aparelho por $source. O runtime do Among Us ainda precisa consumi-la e confirmar a autenticação com a Epic.';
+      _message = 'Credencial recebida pelo fluxo oficial da Innersloth, guardada criptografada e preparada no arquivo privado usado pelo plugin no estilo EriMods por $source. A aceitação final depende da resposta de autenticação do jogo.';
     });
   }
 
@@ -265,7 +265,7 @@ class _AccountPageState extends State<AccountPage> {
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Entre pela página oficial de gerenciamento de conta da Innersloth. Depois de concluir o Merge Google Play, toque no ✓ da barra superior para entregar o retorno diretamente ao UserMods. O plugin do jogo usa a credencial no formato compatível com CriCri Mods.',
+            'Entre pela página oficial de gerenciamento de conta da Innersloth. Depois de concluir o Merge Google Play, toque no ✓ da barra superior para entregar o retorno diretamente ao UserMods. O plugin do jogo segue o fluxo do EriMods: entrega o token e responde às chamadas Authenticate e IsAuthenticated do Play Games.',
             textAlign: TextAlign.center),
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -322,7 +322,7 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Limpar prazo salvo')),
           const SizedBox(height: 8),
           const Text(
-            'A credencial fica criptografada no Android Keystore. Antes de iniciar o jogo, o UserMods prepara o arquivo privado no formato que EoUserAccount lê. O jogo ainda precisa confirmar a autenticação com a Epic.',
+            'A credencial principal fica criptografada no Android Keystore. O UserMods prepara uma cópia no armazenamento privado do app, e o plugin EoUserAccount a entrega ao fluxo de autenticação do Among Us.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
