@@ -163,9 +163,16 @@ namespace EoUserMods.Account
                 if (issuer != "accounts.google.com" && issuer != "https://accounts.google.com")
                     return TokenState.Invalid;
 
-                if (!root.TryGetProperty("aud", out var audienceElement) ||
-                    audienceElement.ValueKind != JsonValueKind.String ||
-                    audienceElement.GetString() != GoogleClientId)
+                var validAudience = false;
+                if (root.TryGetProperty("aud", out var audienceElement))
+                {
+                    if (audienceElement.ValueKind == JsonValueKind.String)
+                        validAudience = audienceElement.GetString() == GoogleClientId;
+                    else if (audienceElement.ValueKind == JsonValueKind.Array)
+                        validAudience = audienceElement.EnumerateArray().Any(value =>
+                            value.ValueKind == JsonValueKind.String && value.GetString() == GoogleClientId);
+                }
+                if (!validAudience)
                     return TokenState.Invalid;
 
                 if (!root.TryGetProperty("exp", out var expiryElement) ||
