@@ -339,33 +339,42 @@ class MainActivity : FlutterActivity() {
                             // not in filesDir/virtual-environment. CrashDetector writes exit_info_*.txt and
                             // java_crash_*.txt directly in getExternalFilesDir(null).
                             val externalRoot = getExternalFilesDir(null)
+                            val runtimeDir = getDir("fusion_runtime", MODE_PRIVATE)
+                            val bepInExDir = externalRoot?.let { File(it, "AmongUs/BepInEx") }
                             val localFiles = listOfNotNull(
-                                externalRoot,
-                                externalRoot?.let { File(it, "AmongUs/BepInEx") },
+                                runtimeDir,
                                 externalRoot?.let { File(it, "AmongUs") },
-                                File(filesDir, "fusion_runtime"),
+                                bepInExDir,
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
                                 File(filesDir, "virtual-environment/BepInEx")
                             ).distinctBy { it.absolutePath }
                             val seenLogPaths = hashSetOf<String>()
-                            val fileLogs = localFiles.filter { it.exists() && it.isDirectory }.flatMap { dir ->
-                                // Bound the walk: the external root also contains copied Unity game data.
-                                dir.walkTopDown().take(5000).filter { file ->
-                                    file.isFile &&
-                                        (file.extension.equals("log", true) ||
-                                         file.extension.equals("txt", true) ||
-                                         file.extension.equals("out", true)) &&
-                                        seenLogPaths.add(file.absolutePath)
-                                }.take(40).map { file ->
-                                    try {
-                                        val content = file.inputStream().bufferedReader().use { it.readText() }
-                                        "\n===== ARQUIVO: ${file.absolutePath} (${file.length()} bytes) =====\n" +
-                                            content.takeLast(350000)
-                                    } catch (readError: Exception) {
-                                        "\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
-                                    }
-                                }.toList()
+                            val fileLogs = buildList {
+                                // CrashDetector and Abertura write their reports directly in externalFilesDir.
+                                externalRoot?.listFiles()?.filter { file ->
+                                    file.isFile && file.extension.equals("txt", true) &&
+                                        (file.name.startsWith("exit_info_") ||
+                                         file.name.startsWith("java_crash_") ||
+                                         file.name.equals("abertura.txt", true))
+                                }?.forEach { file -> add(file) }
+                                localFiles.filter { it.exists() && it.isDirectory }.forEach { dir ->
+                                    dir.walkTopDown().take(5000).filter { file ->
+                                        file.isFile &&
+                                            (file.extension.equals("log", true) ||
+                                             file.extension.equals("txt", true) ||
+                                             file.extension.equals("out", true)) &&
+                                            seenLogPaths.add(file.absolutePath)
+                                    }.take(40).forEach { add(it) }
+                                }
+                            }.distinctBy { it.absolutePath }.take(60).map { file ->
+                                try {
+                                    val content = file.inputStream().bufferedReader().use { it.readText() }
+                                    "\n===== ARQUIVO: ${file.absolutePath} (${file.length()} bytes) =====\n" +
+                                        content.takeLast(350000)
+                                } catch (readError: Exception) {
+                                    "\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
+                                }
                             }.joinToString("\n")
                             val output = "===== DIAGNÓSTICO USERMODS: $stamp =====\n" +
                                 "Coleta: Logcat (buffers acessíveis) + arquivos privados do FusionCore/BepInEx.\n" +
@@ -378,17 +387,30 @@ class MainActivity : FlutterActivity() {
                     }
                     "clearLogs" -> {
                         try {
-                            val directories = listOf(
+                            val externalRoot = getExternalFilesDir(null)
+                            val directories = listOfNotNull(
+                                getDir("fusion_runtime", MODE_PRIVATE),
+                                externalRoot?.let { File(it, "AmongUs/BepInEx") },
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
                                 File(filesDir, "virtual-environment/BepInEx")
                             )
                             var deleted = 0
                             var failed = 0
+                            // Only known FusionCore crash/startup reports are removed from the external root.
+                            externalRoot?.listFiles()?.filter { file ->
+                                file.isFile && file.extension.equals("txt", true) &&
+                                    (file.name.startsWith("exit_info_") ||
+                                     file.name.startsWith("java_crash_") ||
+                                     file.name.equals("abertura.txt", true))
+                            }?.forEach { file ->
+                                if (file.delete()) deleted++ else failed++
+                            }
                             directories.filter { it.exists() }.forEach { dir ->
                                 dir.walkTopDown().filter { file ->
                                     file.isFile && (file.extension.equals("log", true) ||
-                                        (dir.name.equals("logs", true) && file.extension.equals("txt", true)))
+                                        file.extension.equals("txt", true) ||
+                                        file.extension.equals("out", true))
                                 }.forEach { file ->
                                     if (file.delete()) deleted++ else failed++
                                 }
