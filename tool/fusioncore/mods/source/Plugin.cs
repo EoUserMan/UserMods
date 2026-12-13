@@ -8,6 +8,8 @@ using System.Globalization;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
 
 namespace EoUserMods.Account
 {
@@ -30,6 +32,7 @@ namespace EoUserMods.Account
         {
             _instance = this;
             var harmony = new Harmony(PluginId);
+            InstallInGameLogOverlay();
 
             Log.LogInfo("[UserMods Auth] === DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
             Log.LogInfo("[UserMods Auth] Plugin carregado: SIM");
@@ -106,6 +109,137 @@ namespace EoUserMods.Account
             }
         }
 
+
+
+        private static void InstallInGameLogOverlay()
+        {
+            try
+            {
+                ClassInjector.RegisterTypeInIl2Cpp<InGameLogOverlay>();
+                var host = new GameObject("UserMods-InGame-Log-Overlay");
+                UnityEngine.Object.DontDestroyOnLoad(host);
+                host.AddComponent<InGameLogOverlay>();
+                _instance?.Log.LogInfo("[UserMods Logs] Botão de logs inicializado; disponível no menu e nas salas.");
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogError("[UserMods Logs] Não foi possível iniciar o botão de logs: " + error.GetType().Name);
+            }
+        }
+
+        // IL2CPP overlay: remains alive across scene changes, so the same button
+        // is available on the main menu, in lobbies, and during a match.
+        public sealed class InGameLogOverlay : MonoBehaviour
+        {
+            private readonly System.Collections.Generic.List<string> _lines = new();
+            private bool _isOpen;
+            private float _nextFileRead;
+            private int _lastFileLineCount;
+            private string? _logFile;
+            private Rect _panelRect;
+
+            public InGameLogOverlay(IntPtr ptr) : base(ptr) { }
+
+            private void Start()
+            {
+                Application.logMessageReceived += OnUnityLog;
+                _panelRect = new Rect(12, 60, Math.Min(560, Screen.width - 24), Math.Min(420, Screen.height - 80));
+                AddLine("[UserMods Logs] Painel iniciado.");
+                AddLine("[UserMods Logs] Botão disponível no menu principal e dentro das salas.");
+            }
+
+            private void OnDestroy()
+            {
+                Application.logMessageReceived -= OnUnityLog;
+            }
+
+            private void OnUnityLog(string condition, string stackTrace, LogType type)
+            {
+                AddLine("[" + type + "] " + condition);
+            }
+
+            private void AddLine(string line)
+            {
+                if (string.IsNullOrWhiteSpace(line)) return;
+                // Never expose JWT-shaped credentials in the on-screen log viewer.
+                line = System.Text.RegularExpressions.Regex.Replace(
+                    line, @"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}(?![A-Za-z0-9_-])",
+                    "[TOKEN REDACTED]");
+                lock (_lines)
+                {
+                    _lines.Add(line);
+                    if (_lines.Count > 300) _lines.RemoveRange(0, _lines.Count - 300);
+                }
+            }
+
+            private void Update()
+            {
+                if (Time.unscaledTime < _nextFileRead) return;
+                _nextFileRead = Time.unscaledTime + 1f;
+                ReadBepInExLog();
+            }
+
+            private void ReadBepInExLog()
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(_logFile) || !File.Exists(_logFile))
+                    {
+                        var candidates = new[]
+                        {
+                            Path.Combine(Directory.GetCurrentDirectory(), "BepInEx", "LogOutput.log"),
+                            Path.Combine(Application.persistentDataPath, "BepInEx", "LogOutput.log"),
+                            Path.Combine(Directory.GetCurrentDirectory(), "LogOutput.log")
+                        };
+                        _logFile = candidates.FirstOrDefault(File.Exists);
+                        if (string.IsNullOrEmpty(_logFile)) return;
+                    }
+
+                    var allLines = File.ReadAllLines(_logFile);
+                    if (_lastFileLineCount > allLines.Length) _lastFileLineCount = 0;
+                    var start = Math.Max(0, allLines.Length - 250);
+                    if (_lastFileLineCount > start) start = _lastFileLineCount;
+                    for (var i = start; i < allLines.Length; i++)
+                        AddLine(allLines[i]);
+                    _lastFileLineCount = allLines.Length;
+                }
+                catch (Exception error)
+                {
+                    AddLine("[UserMods Logs] Não foi possível ler LogOutput.log: " + error.GetType().Name);
+                }
+            }
+
+            private void OnGUI()
+            {
+                const float buttonWidth = 104f;
+                const float buttonHeight = 38f;
+                var button = new Rect(Screen.width - buttonWidth - 14f, 14f, buttonWidth, buttonHeight);
+                if (GUI.Button(button, "LOGS"))
+                    _isOpen = !_isOpen;
+
+                if (!_isOpen) return;
+
+                var width = Math.Min(620f, Screen.width - 24f);
+                var height = Math.Min(460f, Screen.height - 72f);
+                _panelRect = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
+                GUI.Box(_panelRect, "UserMods - Logs");
+                if (GUI.Button(new Rect(_panelRect.xMax - 34f, _panelRect.y + 8f, 26f, 24f), "X"))
+                    _isOpen = false;
+
+                var snapshot = new string[0];
+                lock (_lines)
+                    snapshot = _lines.Skip(Math.Max(0, _lines.Count - 22)).ToArray();
+
+                var lineHeight = 17f;
+                var contentY = _panelRect.y + 38f;
+                for (var i = 0; i < snapshot.Length; i++)
+                {
+                    var y = contentY + i * lineHeight;
+                    if (y + lineHeight > _panelRect.yMax - 10f) break;
+                    GUI.Label(new Rect(_panelRect.x + 10f, y, _panelRect.width - 20f, lineHeight), snapshot[i]);
+                }
+            }
+        }
 
         private static void InstallBirthDateBridge(Harmony harmony)
         {
