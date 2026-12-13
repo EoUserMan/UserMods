@@ -591,7 +591,8 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
-                _instance?.Log.LogWarning("[UserMods Auth] Authenticate não será interceptado porque o token local está em estado " + state + ". Se surgir status 17 (SIGN_IN_FAILED), o Google Play Games não autenticou o usuário; consulte também os logs de instalação da ponte e validação do token.");
+                _instance?.Log.LogWarning("[UserMods Auth] LOGIN NATIVO LIBERADO: token local em estado " + state + ".");
+                _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] Se o Android registrar SignInRequest status code 17 / SIGN_IN_FAILED: significa que o Google Play Games falhou ao autenticar a conta. Esse código, sozinho, NÃO informa a causa raiz. Verifique conta Google selecionada no Play Games, Google Play Services atualizado/conectado, configuração OAuth (nome do pacote + SHA-1 do certificado) e autorização do app no projeto Google Cloud. O status 17 vem do serviço Google Play, não do servidor Innersloth. Consulte as linhas [UserMods Auth] anteriores para ver se o JWT foi encontrado/validado e se os hooks AndroidClient foram instalados.");
                 return true;
             }
 
@@ -648,6 +649,7 @@ namespace EoUserMods.Account
             {
                 _instance?.Log.LogError("[UserMods Auth] FALHA ao responder Authenticate: " +
                                         (error.InnerException?.GetType().Name ?? error.GetType().Name));
+                _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] A ponte não concluiu Authenticate e o fluxo nativo poderá ser executado. Se aparecer status 17 (SIGN_IN_FAILED), é uma falha de autenticação do Google Play Games; confira conta Google, Play Services e configuração OAuth (package name/SHA-1). Isso não prova falha da conta Innersloth.");
                 return true;
             }
         }
