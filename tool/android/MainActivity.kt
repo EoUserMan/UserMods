@@ -3,6 +3,7 @@ package com.eouser.usermods
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import javax.crypto.Cipher
@@ -55,6 +56,7 @@ class MainActivity : FlutterActivity() {
         if (!starlightFile.exists()) {
             eouserAccountFile.delete()
             try { android.system.Os.setenv("CRICRI_MODS_CONTA", "", true) } catch (_: Exception) {}
+            Log.i("UserModsAuth", "Nenhum login Google salvo; o jogo seguirá a autenticação normal.")
             return
         }
         val payload = starlightFile.readBytes()
@@ -86,6 +88,7 @@ class MainActivity : FlutterActivity() {
             throw IllegalStateException("Não foi possível preparar a conta para o jogo.")
         }
         android.system.Os.setenv("CRICRI_MODS_CONTA", eouserAccountFile.absolutePath, true)
+        Log.i("UserModsAuth", "Credencial Google preparada para o plugin; token e dados pessoais não foram registrados.")
     }
     private fun consumeStarlightToken(): String? {
         if (!starlightFile.exists()) return null
@@ -163,6 +166,7 @@ class MainActivity : FlutterActivity() {
                         } catch (_: ClassNotFoundException) {
                             result.error("FUSIONCORE_NOT_INTEGRATED", "FusionCore BootstrapActivity ainda não foi incorporado ao APK. O jogo não foi iniciado.", null)
                         } catch (error: Exception) {
+                            Log.e("UserModsAuth", "Falha ao preparar a conta ou iniciar o FusionCore: ${error.javaClass.simpleName}", error)
                             result.error("BOOTSTRAP_LAUNCH_FAILED", error.message, null)
                         }
                     }
@@ -175,11 +179,19 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "readLogs" -> {
                         try {
-                            val process = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "1200")
-                                .redirectErrorStream(true).start()
-                            val finished = process.waitFor(4, TimeUnit.SECONDS)
-                            if (!finished) process.destroyForcibly()
-                            val logcat = if (finished) process.inputStream.bufferedReader().use { it.readText() } else "Logcat timeout"
+                            val logcat = try {
+                                val process = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "1200")
+                                    .redirectErrorStream(true).start()
+                                val finished = process.waitFor(4, TimeUnit.SECONDS)
+                                if (!finished) {
+                                    process.destroyForcibly()
+                                    "Logcat timeout"
+                                } else {
+                                    process.inputStream.bufferedReader().use { it.readText() }
+                                }
+                            } catch (logError: Exception) {
+                                "Logcat indisponível: ${logError.javaClass.simpleName}"
+                            }
                             val localFiles = listOf(
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
