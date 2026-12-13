@@ -81,7 +81,7 @@ class MainActivity : FlutterActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = android.app.PendingIntent.getActivity(
             this, 4721, callback,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
         )
         val icon = android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(icon)
@@ -99,17 +99,16 @@ class MainActivity : FlutterActivity() {
         }
         canvas.drawPath(check, paint)
         val action = android.os.Bundle().apply {
-            putParcelable("android.support.customtabs.customaction.ICON", icon)
-            putString("android.support.customtabs.customaction.DESCRIPTION", "Entrar na conta")
-            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
+            putParcelable("androidx.browser.customtabs.customaction.ICON", icon)
+            putString("androidx.browser.customtabs.customaction.DESCRIPTION", "Entrar na conta")
+            putParcelable("androidx.browser.customtabs.customaction.PENDING_INTENT", pending)
         }
         val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
-            putExtra("android.support.customtabs.extra.SESSION", null as android.os.IBinder?)
-            putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
-            putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
-            putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
-            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", false)
-            putExtra("android.support.customtabs.extra.SHARE_STATE", 2)
+            putExtra("androidx.browser.customtabs.extra.TITLE_VISIBILITY", 1)
+            putExtra("androidx.browser.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
+            putExtra("androidx.browser.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
+            putExtra("androidx.browser.customtabs.extra.TINT_ACTION_BUTTON", false)
+            putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2)
         }
         startActivity(intent)
     }
