@@ -27,7 +27,7 @@ class MainActivity : FlutterActivity() {
     private val starlightFile by lazy { File(noBackupFilesDir, "starlight-google-login.bin") }
     private val starlightKeyAlias = "usermods.starlight.google.v1"
     private val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
-    private val loginRequestPrefs = "cricri_login_pedido"
+    private val loginRequestPrefs = "usermods_login_pedido"
     private val loginRequestKey = "em"
     private val loginRequestWindowMs = 15 * 60 * 1000L
 
@@ -76,13 +76,12 @@ class MainActivity : FlutterActivity() {
     }
 
     // Open Innersloth's own account-management page in a Custom Tab.
-    // The toolbar check button returns the current page URL through its PendingIntent,
-    // matching CriCri's "finish/login" action instead of Android's share sheet.
+    // The toolbar check action returns the current Innersloth page URL through its PendingIntent,
+    // so the user can finish the merge without opening Android's share sheet.
     private fun openInnerslothAccountManagement() {
         getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit()
             .putLong(loginRequestKey, System.currentTimeMillis()).apply()
-        // Match CriCri's exact official Google merge URL. Opening the account site's
-        // generic home page does not reliably start the Google Play merge flow.
+        // Start the official Google OAuth step with Innersloth as the redirect target.
         val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
         val loginUrl = "https://accounts.google.com/o/oauth2/v2/auth" +
             "?client_id=" + Uri.encode(googleClientId) +
@@ -96,7 +95,7 @@ class MainActivity : FlutterActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
-        // Igual ao CriCri: o navegador preenche o dataString do callback com a URL atual.
+        // The browser fills the callback Intent data with the current Innersloth page URL.
         val pending = android.app.PendingIntent.getActivity(this, 7, callback, pendingFlags)
         val iconSize = (24 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
         val icon = android.graphics.Bitmap.createBitmap(iconSize, iconSize, android.graphics.Bitmap.Config.ARGB_8888)
@@ -132,7 +131,7 @@ class MainActivity : FlutterActivity() {
             putBinder("android.support.customtabs.extra.SESSION", null)
         }
         val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
-            // Use the exact Custom Tabs protocol keys used by CriCri Mods.
+            // Configure the Custom Tabs toolbar action and return callback.
             putExtras(session)
             putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
             putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
