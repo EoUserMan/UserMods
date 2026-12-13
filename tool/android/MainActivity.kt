@@ -343,7 +343,6 @@ class MainActivity : FlutterActivity() {
                             val bepInExDir = externalRoot?.let { File(it, "com.innersloth.spacemafia/BepInEx") }
                             val localFiles = listOfNotNull(
                                 runtimeDir,
-                                externalRoot?.let { File(it, "com.innersloth.spacemafia") },
                                 bepInExDir,
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
