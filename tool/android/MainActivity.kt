@@ -312,18 +312,28 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "readLogs" -> {
                         try {
+                            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+                                .format(java.util.Date())
                             val logcat = try {
-                                val process = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "1200")
+                                val process = ProcessBuilder("logcat", "-b", "all", "-d", "-v", "threadtime", "-t", "2500")
                                     .redirectErrorStream(true).start()
-                                val finished = process.waitFor(4, TimeUnit.SECONDS)
-                                if (!finished) {
+                                if (!process.waitFor(6, TimeUnit.SECONDS)) {
                                     process.destroyForcibly()
-                                    "Logcat timeout"
+                                    "Falha: timeout ao consultar Logcat."
                                 } else {
                                     process.inputStream.bufferedReader().use { it.readText() }
                                 }
-                            } catch (logError: Exception) {
-                                "Logcat indisponível: ${logError.javaClass.simpleName}"
+                            } catch (firstError: Exception) {
+                                try {
+                                    val fallback = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "2500")
+                                        .redirectErrorStream(true).start()
+                                    if (!fallback.waitFor(4, TimeUnit.SECONDS)) {
+                                        fallback.destroyForcibly()
+                                        "Falha: timeout no Logcat alternativo."
+                                    } else fallback.inputStream.bufferedReader().use { it.readText() }
+                                } catch (secondError: Exception) {
+                                    "Logcat indisponível: ${secondError.javaClass.simpleName}"
+                                }
                             }
                             val localFiles = listOf(
                                 File(filesDir, "eouserloader/logs"),
@@ -331,22 +341,53 @@ class MainActivity : FlutterActivity() {
                                 File(filesDir, "virtual-environment/BepInEx")
                             )
                             val fileLogs = localFiles.filter { it.exists() }.flatMap { dir ->
-                                dir.walkTopDown().filter { it.isFile && (it.extension.equals("log", true) || it.name.contains("LogOutput")) }
-                                    .take(8).map { file ->
-                                        try { "\n--- ${file.name} ---\n" + file.readText().takeLast(180000) }
-                                        catch (_: Exception) { "" }
-                                    }.toList()
-                            }.joinToString("\n")
-                            result.success((logcat + "\n" + fileLogs).takeLast(450000))
+                                dir.walkTopDown().filter { file ->
+                                    file.isFile && (file.extension.equals("log", true) ||
+                                        (dir.name.equals("logs", true) && file.extension.equals("txt", true)))
+                                }.take(12).map { file ->
+                                    try {
+                                        val content = file.readText()
+                                        "\\n===== ARQUIVO: ${file.absolutePath} =====\\n" +
+                                            content.takeLast(220000)
+                                    } catch (readError: Exception) {
+                                        "\\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
+                                    }
+                                }.toList()
+                            }.joinToString("\\n")
+                            val output = "===== DIAGNÓSTICO USERMODS: $stamp =====\\n" +
+                                "Coleta: Logcat (buffers acessíveis) + arquivos privados do FusionCore/BepInEx.\\n" +
+                                "Tags importantes: UserModsAuth, Unity, BepInEx, FusionCore, Games, PlayGames.\\n\\n" +
+                                "===== LOGCAT =====\\n" + logcat + "\\n\\n===== LOGS LOCAIS =====\\n" + fileLogs
+                            result.success(output.takeLast(650000))
                         } catch (error: Exception) {
                             result.error("LOG_READ_FAILED", error.message, null)
                         }
                     }
                     "clearLogs" -> {
                         try {
+                            val directories = listOf(
+                                File(filesDir, "eouserloader/logs"),
+                                File(filesDir, "virtual-environment/AmongUs/BepInEx"),
+                                File(filesDir, "virtual-environment/BepInEx")
+                            )
+                            var deleted = 0
+                            var failed = 0
+                            directories.filter { it.exists() }.forEach { dir ->
+                                dir.walkTopDown().filter { file ->
+                                    file.isFile && (file.extension.equals("log", true) ||
+                                        (dir.name.equals("logs", true) && file.extension.equals("txt", true)))
+                                }.forEach { file ->
+                                    if (file.delete()) deleted++ else failed++
+                                }
+                            }
                             val process = ProcessBuilder("logcat", "-c").start()
-                            process.waitFor(3, TimeUnit.SECONDS)
-                            result.success(true)
+                            val finished = process.waitFor(4, TimeUnit.SECONDS)
+                            if (!finished) process.destroyForcibly()
+                            result.success(mapOf(
+                                "deletedFiles" to deleted,
+                                "failedFiles" to failed,
+                                "logcatCleared" to finished
+                            ))
                         } catch (error: Exception) {
                             result.error("LOG_CLEAR_FAILED", error.message, null)
                         }
