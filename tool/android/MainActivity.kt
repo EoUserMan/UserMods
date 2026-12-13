@@ -224,6 +224,34 @@ class MainActivity : FlutterActivity() {
     // Arquivo privado lido pelo plugin de autenticação no estilo EriMods.
     private val eriModsTokenFile by lazy { File(filesDir, "erikore-login-innersloth.txt") }
 
+    // Copia a data real informada no primeiro acesso do Flutter para o diretório
+    // privado compartilhado com o processo do jogo/plugin.
+    private val userModsBirthDateFile by lazy { File(filesDir, "usermods-birth-date.txt") }
+
+    private fun prepareUserModsBirthDateForGame() {
+        val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        val rawDate = prefs.getString("flutter.usermods_birth_date_v1", null)?.trim()
+        if (rawDate.isNullOrEmpty()) {
+            userModsBirthDateFile.delete()
+            Log.w("UserModsAge", "Data de nascimento ainda não foi informada no UserMods.")
+            return
+        }
+        val parsed = java.time.LocalDate.parse(rawDate)
+        require(!parsed.isAfter(java.time.LocalDate.now())) { "A data de nascimento não pode estar no futuro." }
+        require(parsed.year >= 1900) { "Data de nascimento inválida." }
+        val temp = File(userModsBirthDateFile.parentFile, userModsBirthDateFile.name + ".tmp")
+        temp.writeText(parsed.toString(), Charsets.UTF_8)
+        if (!temp.renameTo(userModsBirthDateFile)) {
+            temp.delete()
+            throw IllegalStateException("Não foi possível preparar a data de nascimento para o jogo.")
+        }
+        userModsBirthDateFile.setReadable(false, false)
+        userModsBirthDateFile.setWritable(false, false)
+        userModsBirthDateFile.setReadable(true, true)
+        userModsBirthDateFile.setWritable(true, true)
+        Log.i("UserModsAge", "Data de nascimento real preparada para integração com Among Us.")
+    }
+
     // Mantém a cópia protegida no Android Keystore e materializa o JWT em
     // files/erikore-login-innersloth.txt, que o plugin lê dentro do processo do jogo.
     private fun writeEriModsToken(token: String) {
@@ -344,6 +372,7 @@ class MainActivity : FlutterActivity() {
                             Class.forName(bootstrapClass)
                             logPlayGamesEnvironment()
                             prepareEriModsLoginForGame()
+                            prepareUserModsBirthDateForGame()
                             val intent = Intent().setClassName(packageName, bootstrapClass).apply {
                                 putExtra("target_package", amongUsPackage)
                                 putExtra("og_libunity", false)
