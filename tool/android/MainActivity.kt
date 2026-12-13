@@ -107,9 +107,16 @@ class MainActivity : FlutterActivity() {
     // Materializa o token protegido no formato privado que EoUserAccount.dll lê.
     // O arquivo fica no no_backup do UserMods e nunca é escrito em logs.
     private fun prepareEoUserAccountForGame() {
+        // CriCri's BootstrapActivity always exports the expected private-file path,
+        // even when no Google login is saved; the plugin then follows the game's
+        // original Play Games authentication path.
+        try {
+            android.system.Os.setenv("CRICRI_MODS_CONTA", eouserAccountFile.absolutePath, true)
+        } catch (error: Exception) {
+            Log.w("UserModsAuth", "Não foi possível exportar o caminho da conta: ${error.javaClass.simpleName}")
+        }
         if (!starlightFile.exists()) {
             eouserAccountFile.delete()
-            try { android.system.Os.setenv("CRICRI_MODS_CONTA", "", true) } catch (_: Exception) {}
             Log.i("UserModsAuth", "Nenhum login Google salvo; o jogo seguirá a autenticação normal.")
             return
         }
