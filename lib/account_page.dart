@@ -114,9 +114,9 @@ class _AccountPageState extends State<AccountPage> {
       final expiry = payload['exp'];
       final validIssuer = issuer == 'https://accounts.google.com' ||
           issuer == 'accounts.google.com';
-      // CriCriConta 0.2.1 accepts only the exact Google web-client audience string.
-      // An array audience can pass a superficial JWT parse but the game plugin will reject it. 
-      final validAudience = audience == _googleClientId;
+      // Innersloth can return aud as a string or as an array of allowed audiences.
+      final validAudience = audience == _googleClientId ||
+          (audience is List && audience.any((value) => value == _googleClientId));
       if (!validIssuer || !validAudience ||
           issuedAt is! num || expiry is! num || expiry <= issuedAt) {
         return null;
