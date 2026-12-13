@@ -318,10 +318,7 @@ namespace EoUserMods.Account
 
         private enum TokenState
         {
-            Missing,
-            Invalid,
-            Expired,
-            Valid
+            Missing, Malformed, WrongIssuer, WrongAudience, MissingExpiry, Expired, ReadError, Valid
         }
 
         private static TokenState ReadToken(out string token, out long expiry)
@@ -338,7 +335,7 @@ namespace EoUserMods.Account
                 token = File.ReadAllText(path, Encoding.UTF8).Trim();
                 var pieces = token.Split('.');
                 if (pieces.Length != 3)
-                    return TokenState.Invalid;
+                    return TokenState.Malformed;
 
                 var payload = pieces[1].Replace('-', '+').Replace('_', '/');
                 payload = payload.PadRight(payload.Length + ((4 - payload.Length % 4) % 4), '=');
@@ -350,7 +347,7 @@ namespace EoUserMods.Account
                 var issuer = root.TryGetProperty("iss", out var issuerElement)
                     ? issuerElement.GetString() : null;
                 if (issuer != "accounts.google.com" && issuer != "https://accounts.google.com")
-                    return TokenState.Invalid;
+                    return TokenState.WrongIssuer;
 
                 var validAudience = false;
                 if (root.TryGetProperty("aud", out var audienceElement))
@@ -362,22 +359,23 @@ namespace EoUserMods.Account
                             value.ValueKind == JsonValueKind.String && value.GetString() == GoogleClientId);
                 }
                 if (!validAudience)
-                    return TokenState.Invalid;
+                    return TokenState.WrongAudience;
 
                 if (!root.TryGetProperty("exp", out var expiryElement) ||
                     !expiryElement.TryGetInt64(out expiry) || expiry <= 0)
-                    return TokenState.Invalid;
+                    return TokenState.MissingExpiry;
 
                 if (expiry <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
                     return TokenState.Expired;
 
                 return TokenState.Valid;
             }
-            catch
+            catch (Exception error)
             {
                 token = string.Empty;
                 expiry = 0;
-                return TokenState.Invalid;
+                _instance?.Log.LogError("[UserMods Auth] ERRO LENDO TOKEN: " + error.GetType().Name);
+                return TokenState.ReadError;
             }
         }
 
@@ -386,8 +384,12 @@ namespace EoUserMods.Account
             var message = state switch
             {
                 TokenState.Missing => "sem login da conta Innersloth salvo no app.",
-                TokenState.Invalid => "arquivo do login inválido; entre novamente pela página da Innersloth.",
-                TokenState.Expired => "token expirado; entre novamente pela página da Innersloth.",
+                TokenState.Malformed => "token malformado: formato JWT incorreto.",
+                TokenState.WrongIssuer => "emissor incorreto: esperado accounts.google.com.",
+                TokenState.WrongAudience => "AUDIENCE INCORRETA: token emitido para outro cliente Google.",
+                TokenState.MissingExpiry => "token sem validade exp (exp) reconhecível.",
+                TokenState.Expired => "TOKEN EXPIRADO: entre novamente pela página da Innersloth.",
+                TokenState.ReadError => "não foi possível ler ou interpretar o arquivo do token.",
                 _ => string.Empty
             };
 
@@ -395,7 +397,7 @@ namespace EoUserMods.Account
                 return;
 
             _lastReportedProblem = message;
-            _instance?.Log.LogWarning("[account] " + message);
+            _instance?.Log.LogError("[UserMods Auth] FALHA IDENTIFICADA: " + message);
         }
 
         private static bool DeliverToken(ref string __result)
@@ -404,7 +406,7 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
-                if (state == TokenState.Expired || state == TokenState.Invalid)
+                if (state != TokenState.Missing)
                 {
                     __result = string.Empty;
                     return false;
@@ -439,6 +441,7 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
+                _instance?.Log.LogWarning("[UserMods Auth] Token ausente: liberando o fluxo original do Google Play Games. Se aparecer SignInRequest status 17, o Google Play Services não conseguiu conectar ao serviço de autenticação (GMS), e não é um erro de senha/conta Innersloth.");
                 return true;
             }
 
