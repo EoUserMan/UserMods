@@ -139,9 +139,9 @@ class _LogsPageState extends State<LogsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Limpar capturas?'),
+        title: const Text('Redefinir todas as logs?'),
         content: const Text(
-          'Isso apaga o arquivo de capturas do UserMods e limpa o buffer de logcat acessível. Não apaga os arquivos originais do BepInEx.',
+          'Isso apaga as capturas do UserMods, os arquivos .log/.txt do FusionCore/BepInEx encontrados nas pastas privadas e limpa o Logcat acessível. Essa ação não pode ser desfeita.',
         ),
         actions: [
           TextButton(
@@ -150,14 +150,14 @@ class _LogsPageState extends State<LogsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Limpar'),
+            child: const Text('Redefinir'),
           ),
         ],
       ),
     );
     if (confirmed != true) return;
     try {
-      await _logsChannel.invokeMethod<bool>('clearLogs');
+      final resetResult = await _logsChannel.invokeMethod<dynamic>('clearLogs');
       final support = await getApplicationSupportDirectory();
       final file = File('${support.path}/usermods/logs/diagnostico.log');
       if (await file.exists()) await file.delete();
@@ -166,11 +166,11 @@ class _LogsPageState extends State<LogsPage> {
         _selectedPath = null;
         _contents = '';
         _captureFile = null;
-        _captureMessage = 'Capturas apagadas. Atualize para iniciar uma nova captura.';
+        final deleted = resetResult is Map ? (resetResult['deletedFiles'] ?? 0) : 0;\n      final failed = resetResult is Map ? (resetResult['failedFiles'] ?? 0) : 0;\n      _captureMessage = 'Logs redefinidos: $deleted arquivo(s) removido(s), $failed com falha. Toque em atualizar para iniciar uma captura limpa.';
       });
       await _refreshFilesOnly();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Capturas do UserMods limpas.')),
+        const SnackBar(content: Text('Logs redefinidos. O próximo teste começará com uma captura limpa.')),
       );
     } catch (error) {
       if (mounted) {
@@ -233,7 +233,7 @@ class _LogsPageState extends State<LogsPage> {
                       children: [
                         Text('Logs do sistema', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
                         SizedBox(height: 4),
-                        Text('Capturas persistentes do UserMods e registros do runtime.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                        Text('Captura detalhada do Logcat, FusionCore e BepInEx. Você pode redefinir tudo antes de testar.', style: TextStyle(color: Colors.white60, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -249,7 +249,7 @@ class _LogsPageState extends State<LogsPage> {
                   ),
                   IconButton(
                     onPressed: _loading ? null : _clearLogs,
-                    tooltip: 'Limpar capturas',
+                    tooltip: 'Redefinir logs',
                     icon: const Icon(Icons.delete_outline_rounded),
                   ),
                 ],
