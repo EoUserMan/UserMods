@@ -85,12 +85,15 @@ class _AccountPageState extends State<AccountPage> {
 
   int? _readExpiry(String raw) {
     final uri = Uri.tryParse(raw.trim());
+    // Innersloth may return the Google merge token on different paths
+    // (the current account-management page and the older root callback).
+    // CriCri's implementation accepts the official accounts.innersloth.com
+    // callback by host + store + token; requiring one exact path or mergeId
+    // rejects otherwise valid callbacks when the site changes its routing.
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.toLowerCase() != 'accounts.innersloth.com' ||
-        uri.path != '/account-management' ||
-        uri.queryParameters['store'] != 'google' ||
-        (uri.queryParameters['mergeId'] ?? '').isEmpty) {
+        uri.queryParameters['store'] != 'google') {
       return null;
     }
     final token = uri.queryParameters['token'];
@@ -107,7 +110,8 @@ class _AccountPageState extends State<AccountPage> {
       final expiry = payload['exp'];
       final validIssuer = issuer == 'https://accounts.google.com' ||
           issuer == 'accounts.google.com';
-      final validAudience = audience == _googleClientId;
+      final validAudience = audience == _googleClientId ||
+          (audience is List && audience.contains(_googleClientId));
       if (!validIssuer || !validAudience ||
           issuedAt is! num || expiry is! num || expiry <= issuedAt) {
         return null;
