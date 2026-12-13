@@ -69,17 +69,69 @@ class MainActivity : FlutterActivity() {
         return expiry
     }
 
-    private fun openGoogleLogin() {
+    // Open Innersloth's own account-management page in a Custom Tab.
+    // The toolbar check button returns the current page URL through its PendingIntent,
+    // matching CriCri's "finish/login" action instead of Android's share sheet.
+    private fun openInnerslothAccountManagement() {
         getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit()
             .putLong(loginRequestKey, System.currentTimeMillis()).apply()
-        val url = Uri.parse("https://accounts.google.com/o/oauth2/v2/auth").buildUpon()
-            .appendQueryParameter("client_id", googleClientId)
-            .appendQueryParameter("redirect_uri", "https://accounts.innersloth.com/google")
-            .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("scope", "openid profile")
-            .appendQueryParameter("prompt", "select_account")
-            .build()
-        startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+        val url = Uri.parse("https://accounts.innersloth.com/")
+        val callback = Intent(this, MainActivity::class.java)
+            .setAction("com.eouser.usermods.ACTION_INNERSLOTH_LOGIN")
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = android.app.PendingIntent.getActivity(
+            this, 4721, callback,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val icon = android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(icon)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 5.5f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        val check = android.graphics.Path().apply {
+            moveTo(8f, 25f)
+            lineTo(19f, 36f)
+            lineTo(41f, 11f)
+        }
+        canvas.drawPath(check, paint)
+        val action = android.os.Bundle().apply {
+            putParcelable("android.support.customtabs.customaction.ICON", icon)
+            putString("android.support.customtabs.customaction.DESCRIPTION", "Entrar na conta")
+            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
+        }
+        val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
+            putExtra("android.support.customtabs.extra.SESSION", null as android.os.IBinder?)
+            putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+            putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
+            putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
+            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", false)
+            putExtra("android.support.customtabs.extra.SHARE_STATE", 2)
+        }
+        startActivity(intent)
+    }
+
+    private fun readInnerslothActionUrl(intent: Intent?): String? {
+        if (intent?.action != "com.eouser.usermods.ACTION_INNERSLOTH_LOGIN") return null
+        if (!loginWasRequested()) {
+            Log.w("UserModsAuth", "Ação ✓ ignorada: não há login Innersloth recente.")
+            return null
+        }
+        val raw = intent.dataString ?: return null
+        return try {
+            val uri = Uri.parse(raw)
+            require(uri.scheme == "https" && uri.host == "accounts.innersloth.com")
+            require(uri.getQueryParameter("store") == "google")
+            val token = uri.getQueryParameter("token") ?: throw IllegalArgumentException("Token ausente.")
+            validateGoogleToken(token)
+            raw
+        } catch (error: Exception) {
+            Log.w("UserModsAuth", "Ação ✓ acionada, mas o retorno Innersloth ainda não contém credencial válida: ${error.javaClass.simpleName}")
+            null
+        }
     }
 
     private fun loginWasRequested(): Boolean {
@@ -237,14 +289,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        pendingSharedText = readSharedText(intent)
+        pendingSharedText = readInnerslothActionUrl(intent) ?: readSharedText(intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingSharedText = readSharedText(intent)
+        pendingSharedText = readInnerslothActionUrl(intent) ?: readSharedText(intent)
         pendingSharedText?.let { shareEvents?.success(it) }
     }
 
@@ -433,8 +485,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
-                        "openGoogleLogin" -> {
-                            openGoogleLogin()
+                        "openInnerslothLogin" -> {
+                            openInnerslothAccountManagement()
                             result.success(true)
                         }
                         "saveGoogleLogin" -> {
