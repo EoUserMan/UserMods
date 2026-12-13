@@ -108,22 +108,6 @@ namespace EoUserMods.Account
 
 
 
-        private static void InstallInGameLogOverlay()
-        {
-            try
-            {
-                ClassInjector.RegisterTypeInIl2Cpp<InGameLogOverlay>();
-                var host = new GameObject("UserMods-InGame-Log-Overlay");
-                UnityEngine.Object.DontDestroyOnLoad(host);
-                host.AddComponent<InGameLogOverlay>();
-                _instance?.Log.LogInfo("[UserMods Logs] Botão de logs inicializado; disponível no menu e nas salas.");
-            }
-            catch (Exception error)
-            {
-                _instance?.Log.LogError("[UserMods Logs] Não foi possível iniciar o botão de logs: " + error.GetType().Name);
-            }
-        }
-
         private static void InstallBirthDateBridge(Harmony harmony)
         {
             try
