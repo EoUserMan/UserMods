@@ -185,9 +185,20 @@ class _LogsPageState extends State<LogsPage> {
     final support = await getApplicationSupportDirectory();
     final dir = Directory('${support.path}/usermods/logs');
     final files = <File>[];
-    if (await dir.exists()) {
-      await for (final entity in dir.list()) {
-        if (entity is File) files.add(entity);
+    final candidates = [
+      dir,
+      Directory('${support.path}/eouserloader/logs'),
+      Directory('${support.path}/virtual-environment/AmongUs/BepInEx'),
+      Directory('${support.path}/virtual-environment/BepInEx'),
+    ];
+    for (final candidate in candidates) {
+      if (!await candidate.exists()) continue;
+      await for (final entity in candidate.list(recursive: true, followLinks: false)) {
+        if (entity is File &&
+            (entity.path.toLowerCase().endsWith('.log') ||
+                entity.path.toLowerCase().endsWith('.txt'))) {
+          files.add(entity);
+        }
       }
     }
     if (mounted) setState(() => _files = files);
