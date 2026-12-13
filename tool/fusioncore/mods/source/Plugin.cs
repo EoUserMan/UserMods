@@ -109,8 +109,12 @@ namespace EoUserMods.Account
                         Log.LogError("[UserMods Auth] EOSManager.OnGoogleAuthenticated não encontrado; LoginStatus não será ajustado.");
                     else
                     {
-                        harmony.Patch(authenticated, postfix: new HarmonyMethod(postfix));
-                        Log.LogInfo("[UserMods Auth] Interceptação instalada: EOSManager.OnGoogleAuthenticated (postfix).");
+                        var diagnosticPrefix = typeof(Plugin).GetMethod(nameof(DiagnoseGoogleAuthCallback),
+                            BindingFlags.NonPublic | BindingFlags.Static);
+                        harmony.Patch(authenticated,
+                            prefix: diagnosticPrefix == null ? null : new HarmonyMethod(diagnosticPrefix),
+                            postfix: new HarmonyMethod(postfix));
+                        Log.LogInfo("[UserMods Auth] Interceptação instalada: EOSManager.OnGoogleAuthenticated (diagnóstico do callback + postfix).");
                     }
                 }
                 catch (Exception error)
@@ -651,6 +655,68 @@ namespace EoUserMods.Account
                                         (error.InnerException?.GetType().Name ?? error.GetType().Name));
                 _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] A ponte não concluiu Authenticate e o fluxo nativo poderá ser executado. Se aparecer status 17 (SIGN_IN_FAILED), é uma falha de autenticação do Google Play Games; confira conta Google, Play Services e configuração OAuth (package name/SHA-1). Isso não prova falha da conta Innersloth.");
                 return true;
+            }
+        }
+
+        private static void DiagnoseGoogleAuthCallback(object[] __args)
+        {
+            if (__args == null || __args.Length == 0)
+                return;
+
+            foreach (var result in __args)
+            {
+                if (result == null) continue;
+                try
+                {
+                    var type = result.GetType();
+                    var numericCode = -1;
+                    if (type.IsEnum)
+                        numericCode = Convert.ToInt32(result, CultureInfo.InvariantCulture);
+                    else if (result is int intCode)
+                        numericCode = intCode;
+
+                    var details = new StringBuilder();
+                    details.Append("tipo=").Append(type.FullName)
+                        .Append("; valor=").Append(result)
+                        .Append("; código=").Append(numericCode);
+
+                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+                                               BindingFlags.Instance;
+                    foreach (var member in type.GetMembers(flags))
+                    {
+                        try
+                        {
+                            object? value = null;
+                            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0 &&
+                                property.GetGetMethod(true) != null)
+                                value = property.GetValue(result);
+                            else if (member is FieldInfo field)
+                                value = field.GetValue(result);
+                            if (value == null || value is Delegate) continue;
+
+                            var memberType = value.GetType();
+                            if (memberType.IsPrimitive || memberType.IsEnum || value is string)
+                                details.Append("; ").Append(member.Name).Append('=').Append(value);
+                            else if (value is Exception exception)
+                                details.Append("; ").Append(member.Name).Append('=')
+                                    .Append(exception.GetType().Name).Append(": ").Append(exception.Message);
+                        }
+                        catch { }
+                    }
+
+                    _instance?.Log.LogInfo("[UserMods Auth][CALLBACK GOOGLE] " + details);
+
+                    if (numericCode == 17)
+                    {
+                        _instance?.Log.LogError("[UserMods Auth] ERRO 17 CONFIRMADO: SIGN_IN_FAILED.");
+                        _instance?.Log.LogError("[UserMods Auth] CAUSA: o status 17, isoladamente, não contém a causa raiz. O callback não forneceu um motivo mais específico; não é possível afirmar que seja OAuth, SHA-1 ou conta Google sem evidência adicional.");
+                        _instance?.Log.LogError("[UserMods Auth] INVESTIGAÇÃO: use os campos acima. Se não houver detalhe adicional, verificar configuração OAuth do app (package name + SHA-1 do certificado usado para assinar este APK), cliente OAuth Android correto, conta selecionada e estado do Google Play Services.");
+                    }
+                }
+                catch (Exception error)
+                {
+                    _instance?.Log.LogWarning("[UserMods Auth] Não foi possível interpretar o callback Google: " + error.GetType().Name);
+                }
             }
         }
 
