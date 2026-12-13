@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ASSET_DIR="$ROOT/android/app/src/main/assets"
 SOURCE="$ROOT/tool/fusioncore/mods/source/Plugin.cs"
 ZIP="$ASSET_DIR/BepInEx-arm64.zip"
