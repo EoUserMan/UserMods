@@ -41,6 +41,8 @@ for name in (
     "Il2CppInterop.HarmonySupport.dll",
     "BepInEx.Preloader.Core.dll",
     "UnityEngine.CoreModule.dll",
+    "UnityEngine.IMGUIModule.dll",
+    "Il2CppInterop.Runtime.dll",
     "Il2Cppmscorlib.dll",
 ):
     candidates = list((work / "extracted").rglob(name))
