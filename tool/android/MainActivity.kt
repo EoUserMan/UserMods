@@ -182,16 +182,17 @@ class MainActivity : FlutterActivity() {
                             val logcat = if (finished) process.inputStream.bufferedReader().use { it.readText() } else "Logcat timeout"
                             val localFiles = listOf(
                                 File(filesDir, "eouserloader/logs"),
+                                File(filesDir, "virtual-environment/AmongUs/BepInEx"),
                                 File(filesDir, "virtual-environment/BepInEx")
                             )
                             val fileLogs = localFiles.filter { it.exists() }.flatMap { dir ->
                                 dir.walkTopDown().filter { it.isFile && (it.extension.equals("log", true) || it.name.contains("LogOutput")) }
                                     .take(8).map { file ->
-                                        try { "\\n--- ${file.name} ---\\n" + file.readText().takeLast(180000) }
+                                        try { "\n--- ${file.name} ---\n" + file.readText().takeLast(180000) }
                                         catch (_: Exception) { "" }
                                     }.toList()
-                            }.joinToString("\\n")
-                            result.success((logcat + "\\n" + fileLogs).takeLast(450000))
+                            }.joinToString("\n")
+                            result.success((logcat + "\n" + fileLogs).takeLast(450000))
                         } catch (error: Exception) {
                             result.error("LOG_READ_FAILED", error.message, null)
                         }
