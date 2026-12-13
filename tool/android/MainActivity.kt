@@ -119,7 +119,7 @@ class MainActivity : FlutterActivity() {
             putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
             putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", false)
             putParcelableArrayListExtra("android.support.customtabs.extra.MENU_ITEMS", menuItems)
-            putExtra("android.support.customtabs.extra.SHARE_STATE", 2)
+            putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 2)
         }
         startActivity(intent)
     }
