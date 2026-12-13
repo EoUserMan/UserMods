@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:posthog_flutter/posthog_flutter.dart';
 import 'logs_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
@@ -13,12 +15,66 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+const String _posthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
+const String _posthogHost = String.fromEnvironment(
+  'POSTHOG_HOST',
+  defaultValue: 'https://us.i.posthog.com',
+);
+
+bool get _posthogEnabled => _posthogApiKey.trim().isNotEmpty;
+
+Future<void> _initializePostHog() async {
+  if (!_posthogEnabled) {
+    if (kDebugMode) {
+      throw StateError(
+        'POSTHOG_API_KEY variable required by PostHog is missing or un-configured, '
+        'this causes events to be silently missed. This error stops appearing once '
+        'POSTHOG_API_KEY is configured',
+      );
+    }
+    return;
+  }
+
+  final config = PostHogConfig(_posthogApiKey);
+  config.host = _posthogHost;
+  config.errorTrackingConfig.captureFlutterErrors = true;
+  config.errorTrackingConfig.capturePlatformDispatcherErrors = true;
+  config.errorTrackingConfig.captureIsolateErrors = true;
+  config.errorTrackingConfig.captureNativeExceptions = true;
+  config.errorTrackingConfig.captureSilentFlutterErrors = false;
+  await Posthog().setup(config);
+}
+
+Future<void> _captureHandledFailure(Object error, StackTrace stackTrace, String area) async {
+  if (!_posthogEnabled) return;
+  try {
+    await Posthog().captureException(
+      error: StateError('Handled failure in $area (${error.runtimeType})'),
+      stackTrace: stackTrace,
+      properties: {
+        'app': 'UserMods',
+        'app_version': '1.0.0+1',
+        'subsystem': 'flutter',
+        'area': area,
+      },
+    );
+  } catch (_) {
+    // Telemetry must never interrupt the app's normal error handling.
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: 'https://hgfegckrukgzrlluoqnp.supabase.co',
-    publishableKey: 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
-  );
+  await _initializePostHog();
+  try {
+    await Supabase.initialize(
+      url: 'https://hgfegckrukgzrlluoqnp.supabase.co',
+      publishableKey: 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
+    );
+  } catch (error, stackTrace) {
+    await _captureHandledFailure(error, stackTrace, 'supabase_startup');
+    rethrow;
+  }
   runApp(const UserModsApp());
 }
 
