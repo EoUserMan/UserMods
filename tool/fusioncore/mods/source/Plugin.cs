@@ -282,7 +282,7 @@ namespace EoUserMods.Account
                             continue;
 
                         var value = member is FieldInfo f ? f.GetValue(__instance) :
-                            ((PropertyInfo)member).GetMethod != null
+                            ((PropertyInfo)member).GetGetMethod(true) != null
                                 ? ((PropertyInfo)member).GetValue(__instance) : null;
                         if (value != null && value.GetType().Name == "PlayerAgeData")
                         {
