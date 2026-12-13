@@ -373,20 +373,27 @@ namespace EoUserMods.Account
         {
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
                                        BindingFlags.Instance | BindingFlags.IgnoreCase;
-            var property = type.GetProperties(flags).FirstOrDefault(item =>
-                item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) && item.CanWrite);
-            if (property != null && TryConvertBirthDate(date, property.PropertyType, out var propertyValue))
+            // IL2CPP can expose private members on a generated base class. Walk the
+            // hierarchy instead of relying on GetFields/GetProperties on the leaf type.
+            for (var current = type; current != null; current = current.BaseType)
             {
-                property.SetValue(instance, propertyValue);
-                return true;
-            }
+                var declaredFlags = flags | BindingFlags.DeclaredOnly;
+                var property = current.GetProperties(declaredFlags).FirstOrDefault(item =>
+                    item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) &&
+                    item.GetIndexParameters().Length == 0 && item.GetSetMethod(true) != null);
+                if (property != null && TryConvertBirthDate(date, property.PropertyType, out var propertyValue))
+                {
+                    property.SetValue(instance, propertyValue);
+                    return true;
+                }
 
-            var field = type.GetFields(flags).FirstOrDefault(item =>
-                item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) && !item.IsInitOnly);
-            if (field != null && TryConvertBirthDate(date, field.FieldType, out var fieldValue))
-            {
-                field.SetValue(instance, fieldValue);
-                return true;
+                var field = current.GetFields(declaredFlags).FirstOrDefault(item =>
+                    item.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase) && !item.IsInitOnly);
+                if (field != null && TryConvertBirthDate(date, field.FieldType, out var fieldValue))
+                {
+                    field.SetValue(instance, fieldValue);
+                    return true;
+                }
             }
             return false;
         }
@@ -396,8 +403,60 @@ namespace EoUserMods.Account
             value = date;
             var actualType = Nullable.GetUnderlyingType(targetType) ?? targetType;
             if (actualType == typeof(DateTime)) { value = date; return true; }
-            if (actualType == typeof(string)) { value = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); return true; }
+            if (actualType == typeof(string))
+            {
+                value = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                return true;
+            }
             if (actualType == typeof(DateTimeOffset)) { value = new DateTimeOffset(date); return true; }
+
+            // Some IL2CPP interop builds expose System.DateTime as the generated
+            // Il2CppSystem.DateTime wrapper. Avoid a compile-time dependency on a
+            // particular interop package and construct it through reflection.
+            if (actualType.Name == "DateTime" &&
+                actualType.Namespace != null &&
+                actualType.Namespace.StartsWith("Il2CppSystem", StringComparison.Ordinal))
+            {
+                try
+                {
+                    var parse = actualType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static,
+                        null, new[] { typeof(string) }, null);
+                    if (parse != null)
+                    {
+                        var parsed = parse.Invoke(null, new object[]
+                        {
+                            date.ToString("yyyy-MM-dd'T'00:00:00", CultureInfo.InvariantCulture)
+                        });
+                        if (parsed != null) { value = parsed; return true; }
+                    }
+                }
+                catch { }
+
+                try
+                {
+                    var ticksConstructor = actualType.GetConstructor(new[] { typeof(long) });
+                    if (ticksConstructor != null)
+                    {
+                        value = ticksConstructor.Invoke(new object[] { date.Ticks });
+                        return true;
+                    }
+                }
+                catch { }
+
+                try
+                {
+                    var dateConstructor = actualType.GetConstructor(new[]
+                    {
+                        typeof(int), typeof(int), typeof(int)
+                    });
+                    if (dateConstructor != null)
+                    {
+                        value = dateConstructor.Invoke(new object[] { date.Year, date.Month, date.Day });
+                        return true;
+                    }
+                }
+                catch { }
+            }
             return false;
         }
 
