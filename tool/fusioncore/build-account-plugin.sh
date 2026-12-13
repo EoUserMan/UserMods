@@ -41,8 +41,6 @@ for name in (
     "Il2CppInterop.HarmonySupport.dll",
     "BepInEx.Preloader.Core.dll",
     "UnityEngine.CoreModule.dll",
-    "UnityEngine.IMGUIModule.dll",
-    "Il2CppInterop.Runtime.dll",
     "Il2Cppmscorlib.dll",
 ):
     candidates = list((work / "extracted").rglob(name))
@@ -109,4 +107,3 @@ catalog.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encodi
 print("EoUserAccount.dll SHA-256:", digest)
 PY
 
-echo "UserMods in-game log overlay source and references prepared."
