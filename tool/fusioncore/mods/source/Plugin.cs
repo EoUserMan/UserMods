@@ -31,16 +31,19 @@ namespace EoUserMods.Account
             _instance = this;
             var harmony = new Harmony(PluginId);
 
+            Log.LogInfo("[UserMods Auth] === DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
+            Log.LogInfo("[UserMods Auth] Plugin carregado: SIM");
             InstallBirthDateBridge(harmony);
 
             try
             {
                 _tokenPath = Path.Combine(PrivateFilesDirectory(), TokenFileName);
-                Log.LogInfo("[account] ponte EriMods-style iniciado; arquivo privado localizado.");
+                Log.LogInfo("[UserMods Auth] Diretório privado resolvido: " + Path.GetDirectoryName(_tokenPath));
+                Log.LogInfo("[UserMods Auth] Arquivo de token encontrado: " + (File.Exists(_tokenPath) ? "SIM" : "NÃO"));
             }
             catch (Exception error)
             {
-                Log.LogError("[account] não consegui localizar a pasta privada do app: " + error.GetType().Name);
+                Log.LogError("[UserMods Auth] FALHA: não foi possível localizar o diretório privado: " + error.GetType().Name);
             }
 
             var playGames = AccessTools.TypeByName("GooglePlayGames.PlayGamesPlatform");
@@ -71,7 +74,7 @@ namespace EoUserMods.Account
             var androidClient = AccessTools.TypeByName("GooglePlayGames.Android.AndroidClient");
             if (androidClient == null)
             {
-                _instance?.Log.LogWarning("[account] AndroidClient não foi encontrado; interceptação direta do cliente Play Games indisponível.");
+                _instance?.Log.LogError("[UserMods Auth] FALHA: AndroidClient não encontrado; o login nativo pode continuar sem a ponte.");
             }
             else
             {
@@ -300,16 +303,16 @@ namespace EoUserMods.Account
 
                 if (target == null || prefix == null)
                 {
-                    _instance?.Log.LogWarning("[account] método não encontrado: " + description);
+                    _instance?.Log.LogError("[UserMods Auth] INTERCEPTAÇÃO NÃO INSTALADA: " + description + ".");
                     return;
                 }
 
                 harmony.Patch(target, prefix: new HarmonyMethod(prefix));
-                _instance?.Log.LogInfo("[account] interceptação instalada: " + description);
+                _instance?.Log.LogInfo("[UserMods Auth] Interceptação instalada: " + description);
             }
             catch (Exception error)
             {
-                _instance?.Log.LogError("[account] falha ao interceptar " + description + ": " + error.GetType().Name);
+                _instance?.Log.LogError("[UserMods Auth] FALHA ao instalar interceptação " + description + ": " + error.GetType().Name);
             }
         }
 
@@ -458,7 +461,7 @@ namespace EoUserMods.Account
 
                 if (callback == null)
                 {
-                    _instance?.Log.LogWarning("[account] Authenticate recebido sem callback; mantendo o fluxo original.");
+                    _instance?.Log.LogError("[UserMods Auth] FALHA: Authenticate interceptado sem callback compatível; o fluxo nativo será tentado.");
                     return true;
                 }
 
@@ -467,7 +470,7 @@ namespace EoUserMods.Account
                 var parameters = invoke?.GetParameters();
                 if (invoke == null || parameters == null || parameters.Length != 1)
                 {
-                    _instance?.Log.LogWarning("[account] callback Authenticate com assinatura desconhecida; mantendo o fluxo original.");
+                    _instance?.Log.LogError("[UserMods Auth] FALHA: assinatura do callback Authenticate não reconhecida; o fluxo nativo será tentado.");
                     return true;
                 }
 
@@ -483,12 +486,12 @@ namespace EoUserMods.Account
 
                 invoke.Invoke(callback, new[] { success });
                 _authenticateAnswered = true;
-                _instance?.Log.LogInfo("[account] Authenticate respondido como sucesso usando o login Innersloth salvo (sem iniciar outro login Play Games).");
+                _instance?.Log.LogInfo("[UserMods Auth] Authenticate concluído pela ponte; login nativo do Google ignorado.");
                 return false;
             }
             catch (Exception error)
             {
-                _instance?.Log.LogError("[account] não consegui responder ao Authenticate: " +
+                _instance?.Log.LogError("[UserMods Auth] FALHA ao responder Authenticate: " +
                                         (error.InnerException?.GetType().Name ?? error.GetType().Name));
                 return true;
             }
