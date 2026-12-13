@@ -61,6 +61,25 @@ mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64
 
 cp -R "$SRC/java/dev/allofus/fusioncore/." "$MAIN/java/dev/allofus/fusioncore/"
 
+# UserMods: do not inject FusionCore's floating loading UI over the Among Us activity.
+# Keep the native loading callbacks available, but omit the overlay view entirely.
+python3 - "$MAIN/java/dev/allofus/fusioncore/hooks/GameRuntime.java" <<'PYNOLOADER'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+block = '''                if (target.hasExtra(InstrumentationHooks.EXTRA_FUSION_CONFIG)) {
+                    ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+                    Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
+                    decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));
+                }
+'''
+if block not in s:
+    raise SystemExit("Expected FusionCore loading overlay injection was not found; refusing to silently skip removal")
+s = s.replace(block, "                // UserMods intentionally disables the floating FusionCore loading overlay.\\n", 1)
+p.write_text(s)
+PYNOLOADER
+
 # FusionCore Java packages are separate from the app namespace. Import the
 # app's generated R class explicitly in every copied Java source that uses R.
 python3 - "$MAIN/java/dev/allofus/fusioncore" <<'PY'
