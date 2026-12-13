@@ -101,6 +101,54 @@ class MainActivity : FlutterActivity() {
         if (!temp.renameTo(starlightFile)) { temp.delete(); throw IllegalStateException("Não foi possível salvar o login.") }
     }
 
+    // Safe Android identity diagnostics for FusionCore / Google Play Games.
+    // Logs package, version, signing SHA-1 and public game metadata only.
+    private fun logPackageIdentity(label: String, packageName: String) {
+        try {
+            val flags = if (Build.VERSION.SDK_INT >= 33) {
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES.toLong()
+            }
+            val info = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.getPackageInfo(packageName, flags)
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, flags.toInt())
+            }
+            @Suppress("DEPRECATION")
+            val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+            val sha1 = signatures.orEmpty().map { signature ->
+                java.security.MessageDigest.getInstance("SHA-1").digest(signature.toByteArray())
+                    .joinToString(":") { byte -> "%02X".format(byte) }
+            }.distinct().joinToString(",")
+            @Suppress("DEPRECATION")
+            val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+            Log.i("UserModsAuth", "Identidade " + label + ": pacote=" + packageName + " versao=" + (info.versionName ?: "?") + "(" + versionCode + ") certificadoSHA1=" + (sha1.ifBlank { "indisponivel" }))
+            val appInfo = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+            }
+            val gamesAppId = appInfo.metaData?.get("com.google.android.gms.games.APP_ID")
+            Log.i("UserModsAuth", "Metadado Play Games " + label + ": APP_ID=" + (gamesAppId?.toString() ?: "ausente"))
+        } catch (_: PackageManager.NameNotFoundException) {
+            Log.w("UserModsAuth", "Identidade " + label + ": pacote nao instalado (" + packageName + ")")
+        } catch (error: Exception) {
+            Log.w("UserModsAuth", "Identidade " + label + " indisponivel: " + error.javaClass.simpleName)
+        }
+    }
+
+    private fun logPlayGamesEnvironment() {
+        Log.i("UserModsAuth", "Preparando FusionCore: pacote hospedeiro=" + packageName + "; alvo=" + amongUsPackage + "; Android=" + Build.VERSION.SDK_INT)
+        logPackageIdentity("UserMods", packageName)
+        logPackageIdentity("AmongUs", amongUsPackage)
+        logPackageIdentity("GooglePlayServices", "com.google.android.gms")
+        logPackageIdentity("GooglePlayGames", "com.google.android.play.games")
+    }
+
     // Nome exato esperado pelo fallback do plugin original CriCriConta.
     private val eouserAccountFile by lazy { File(noBackupFilesDir, "cricri-conta.json") }
 
@@ -239,6 +287,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             val bootstrapClass = "dev.allofus.fusioncore.BootstrapActivity"
                             Class.forName(bootstrapClass)
+                            logPlayGamesEnvironment()
                             prepareEoUserAccountForGame()
                             val intent = Intent().setClassName(packageName, bootstrapClass).apply {
                                 putExtra("target_package", amongUsPackage)
