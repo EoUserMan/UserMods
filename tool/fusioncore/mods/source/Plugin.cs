@@ -468,7 +468,22 @@ namespace EoUserMods.Account
                             value.ValueKind == JsonValueKind.String && value.GetString() == GoogleClientId);
                 }
                 if (!validAudience)
+                {
+                    var receivedAudience = audienceElement.ValueKind == JsonValueKind.String
+                        ? audienceElement.GetString()
+                        : audienceElement.ValueKind == JsonValueKind.Array
+                            ? string.Join(",", audienceElement.EnumerateArray()
+                                .Where(value => value.ValueKind == JsonValueKind.String)
+                                .Select(value => value.GetString()))
+                            : audienceElement.ValueKind.ToString();
+                    if (_lastReportedProblem != "aud:" + receivedAudience)
+                    {
+                        _lastReportedProblem = "aud:" + receivedAudience;
+                        _instance?.Log.LogError("[UserMods Auth] AUDIENCE DO TOKEN NÃO CONFERE. Recebida=" +
+                            (receivedAudience ?? "(null)") + "; esperada=" + GoogleClientId + ". JWT não foi exibido.");
+                    }
                     return TokenState.WrongAudience;
+                }
 
                 if (!root.TryGetProperty("exp", out var expiryElement) ||
                     !expiryElement.TryGetInt64(out expiry) || expiry <= 0)
@@ -587,6 +602,8 @@ namespace EoUserMods.Account
                 }
 
                 var parameterType = parameters[0].ParameterType;
+                _instance?.Log.LogInfo("[UserMods Auth] Callback de Authenticate reconhecido: " +
+                    callback.GetType().FullName + " -> " + parameterType.FullName);
                 object success;
                 if (parameterType.IsEnum)
                     success = Enum.Parse(parameterType, "Success", ignoreCase: true);
@@ -634,6 +651,7 @@ namespace EoUserMods.Account
                     return;
 
                 var currentStatus = Convert.ToInt32(statusProperty.GetValue(account));
+                _instance?.Log.LogInfo("[UserMods Auth] LoginStatus após OnGoogleAuthenticated: " + currentStatus);
                 // EriMods changes only the temporary-account state (3) to full-account (1).
                 if (currentStatus == 3)
                 {
