@@ -97,7 +97,7 @@ for path in root.rglob("*.java"):
 PY
 
 cp "$SRC/assets/"*.zip "$MAIN/assets/"
-# Bundle EoUserAccount.dll (CriCriConta compatible Google-token bridge, renamed only).
+# Copy a fallback account bridge. The Android workflow replaces this file with the EriMods-style source build.
 # ModsManager verifies this SHA-256 before installing the DLL in BepInEx/plugins.
 mkdir -p "$MAIN/assets/mods"
 cp "tool/fusioncore/mods/EoUserAccount.dll" "$MAIN/assets/mods/EoUserAccount.dll"
@@ -125,7 +125,7 @@ mods.append({
     "icon": "conta",
     "version": "0.2.1",
     "file": "EoUserAccount.dll",
-    "description": "Entrega ao Among Us o login Google Play recebido pelo UserMods.",
+    "description": "Ponte de autenticação Innersloth no estilo EriMods; substituída pelo build da fonte na CI.",
     "hidden": True,
     "listed": True,
     "enabledByDefault": True,
