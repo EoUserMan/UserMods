@@ -473,7 +473,14 @@ class MainActivity : FlutterActivity() {
                                     "\n[Não foi possível ler ${file.name}: ${readError.javaClass.simpleName}]"
                                 }
                             }.joinToString("\n")
+                            val authLogFile = File(filesDir, "usermods-auth.log")
+                            val authStatus = if (authLogFile.exists()) {
+                                "Arquivo User Auth encontrado: ${authLogFile.length()} bytes."
+                            } else {
+                                "ARQUIVO USER AUTH AUSENTE: o plugin pode não ter sido instalado/carregado, ou falhou antes de conseguir gravar o primeiro diagnóstico."
+                            }
                             val output = "===== DIAGNÓSTICO USERMODS: $stamp =====\n" +
+                                authStatus + "\n" +
                                 "Coleta: Logcat (buffers acessíveis) + arquivos privados do FusionCore/BepInEx.\n" +
                                 "Tags importantes: UserModsAuth, Unity, BepInEx, FusionCore, Games, PlayGames.\n\n" +
                                 "===== LOGCAT =====\n" + logcat + "\n\n===== LOGS LOCAIS =====\n" + fileLogs
