@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -24,11 +25,32 @@ namespace EoUserMods.Account
         private static Plugin? _instance;
         private static string? _tokenPath;
         private static string? _lastReportedProblem;
+        private static Harmony? _googleHarmony;
+        private static readonly object GoogleHookLock = new object();
+        private static readonly HashSet<MethodBase> PatchedGoogleMethods = new HashSet<MethodBase>();
+        private static AssemblyLoadEventHandler? _googleAssemblyLoadHandler;
 
         public override void Load()
         {
             _instance = this;
             var harmony = new Harmony(PluginId);
+            _googleHarmony = harmony;
+
+            // GooglePlayGames assemblies are often loaded only after the game
+            // initializes Unity services. Retry hook installation when that happens.
+            if (_googleAssemblyLoadHandler != null)
+                AppDomain.CurrentDomain.AssemblyLoad -= _googleAssemblyLoadHandler;
+            _googleAssemblyLoadHandler = (_, args) =>
+            {
+                var assemblyName = args.LoadedAssembly.GetName().Name ?? string.Empty;
+                if (assemblyName.IndexOf("GooglePlayGames", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    AuthLog("INFO", "Biblioteca Google Play Games carregada: " + assemblyName +
+                        "; repetindo instalação das interceptações.");
+                    InstallGoogleTokenHooks(harmony);
+                }
+            };
+            AppDomain.CurrentDomain.AssemblyLoad += _googleAssemblyLoadHandler;
 
             AuthLog("INFO", "=== DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
             AuthLog("INFO", "Plugin carregado: SIM");
@@ -48,6 +70,11 @@ namespace EoUserMods.Account
             // Follow the CriCri/EriMods-style bridge: only supply the official
             // Innersloth Google ID token when the game asks for it. Do not fake
             // Play Games Authenticate callbacks or force the game's account status.
+            InstallGoogleTokenHooks(harmony);
+        }
+
+        private static void InstallGoogleTokenHooks(Harmony harmony)
+        {
             InstallGoogleTokenHook(harmony, "GooglePlayGames.PlayGamesPlatform");
             InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidClient");
             InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidTokenClient");
@@ -60,14 +87,43 @@ namespace EoUserMods.Account
                 var owner = AccessTools.TypeByName(typeName);
                 if (owner == null)
                 {
-                    AuthLog("WARN", "Tipo Google Play Games não encontrado: " + typeName);
+                    AuthLog("INFO", "Tipo Google Play Games ainda não carregado: " + typeName +
+                        "; aguardando AssemblyLoad.");
                     return;
                 }
 
-                InstallPrefix(harmony, owner,
-                    method => method.Name == "GetIdToken" &&
-                              method.ReturnType == typeof(string),
-                    nameof(DeliverToken), typeName + ".GetIdToken");
+                var prefix = typeof(Plugin).GetMethod(nameof(DeliverToken),
+                    BindingFlags.NonPublic | BindingFlags.Static);
+                if (prefix == null)
+                {
+                    AuthLog("ERROR", "Prefix DeliverToken não encontrado por reflection.");
+                    return;
+                }
+
+                var targets = owner.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                               BindingFlags.Instance | BindingFlags.Static)
+                    .Where(method => method.Name == "GetIdToken" &&
+                                    method.ReturnType == typeof(string))
+                    .ToArray();
+                if (targets.Length == 0)
+                {
+                    AuthLog("WARN", "Método string GetIdToken ainda não encontrado em " + typeName + ".");
+                    return;
+                }
+
+                foreach (var target in targets)
+                {
+                    lock (GoogleHookLock)
+                    {
+                        if (PatchedGoogleMethods.Contains(target))
+                            continue;
+                        harmony.Patch(target, prefix: new HarmonyMethod(prefix));
+                        PatchedGoogleMethods.Add(target);
+                    }
+                    AuthLog("INFO", "Interceptação instalada: " + typeName +
+                        ".GetIdToken | método=" + target.ToString() +
+                        " | parâmetros=" + target.GetParameters().Length + ".");
+                }
             }
             catch (Exception error)
             {
