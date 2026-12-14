@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'logs_page.dart';
+import 'ranking_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
@@ -214,6 +215,7 @@ class _UserModsShellState extends State<UserModsShell> {
   Widget build(BuildContext context) {
     final pages = [
       const ProfilesPage(),
+      const RankingPage(),
       const ModsPage(),
       const OptimizationPage(),
       const LogsPage(),
@@ -236,6 +238,7 @@ class _UserModsShellState extends State<UserModsShell> {
               onDestinationSelected: (index) => setState(() => selectedTab = index),
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
+                NavigationDestination(icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard), label: 'Rankings'),
                 NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
                 NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
                 NavigationDestination(icon: Icon(Icons.article_outlined), selectedIcon: Icon(Icons.article), label: 'Logs'),
@@ -278,6 +281,7 @@ class _UserModsShellState extends State<UserModsShell> {
                           unselectedLabelTextStyle: const TextStyle(color: Colors.white54, fontSize: 10),
                           destinations: const [
                             NavigationRailDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: Text('Perfis')),
+                            NavigationRailDestination(icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard), label: Text('Rankings')),
                             NavigationRailDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: Text('Mods')),
                             NavigationRailDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: Text('Optimizar')),
                             NavigationRailDestination(icon: Icon(Icons.article_outlined), selectedIcon: Icon(Icons.article), label: Text('Logs')),
