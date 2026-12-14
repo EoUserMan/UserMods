@@ -48,6 +48,7 @@ namespace EoUserMods.Account
                     AuthLog("INFO", "Biblioteca Google Play Games carregada: " + assemblyName +
                         "; repetindo instalação das interceptações.");
                     InstallGoogleTokenHooks(harmony);
+                    InstallGoogleAuthenticateHook(harmony);
                 }
             };
             AppDomain.CurrentDomain.AssemblyLoad += _googleAssemblyLoadHandler;
