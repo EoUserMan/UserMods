@@ -485,7 +485,9 @@ namespace EoUserMods.Account
                 }
 
                 harmony.Patch(target, prefix: new HarmonyMethod(prefix));
-                AuthLog("INFO", "Interceptação instalada: " + description);
+                AuthLog("INFO", "Interceptação instalada: " + description +
+                    " | método=" + target.ToString() + " | parâmetros=" +
+                    target.GetParameters().Length + ".");
             }
             catch (Exception error)
             {
@@ -594,6 +596,7 @@ namespace EoUserMods.Account
 
         private static bool DeliverToken(ref string __result)
         {
+            AuthLog("INFO", "GetIdToken chamado pelo jogo; verificando credencial local.");
             var state = ReadToken(out var token, out var expiry);
             if (state != TokenState.Valid)
             {
