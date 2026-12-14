@@ -461,6 +461,9 @@ class MainActivity : FlutterActivity() {
                                             seenLogPaths.add(file.absolutePath)
                                     }.take(40).forEach { add(it) }
                                 }
+                                localFiles.filter { it.exists() && it.isFile }
+                                    .filter { seenLogPaths.add(it.absolutePath) }
+                                    .forEach { add(it) }
                             }.distinctBy { it.absolutePath }.take(60).map { file ->
                                 try {
                                     val content = file.inputStream().bufferedReader().use { it.readText() }
