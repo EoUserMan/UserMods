@@ -23,7 +23,6 @@ namespace EoUserMods.Account
 
         private static Plugin? _instance;
         private static string? _tokenPath;
-        private static bool _authenticateAnswered;
         private static string? _lastReportedProblem;
 
         public override void Load()
@@ -46,90 +45,35 @@ namespace EoUserMods.Account
                 AuthLog("ERROR", "FALHA ao localizar diretório privado: " + error.GetType().Name);
             }
 
-            var playGames = AccessTools.TypeByName("GooglePlayGames.PlayGamesPlatform");
-            if (playGames == null)
-            {
-                AuthLog("WARN", "PlayGamesPlatform não encontrado; continuando a inicialização para tentar AndroidClient diretamente.");
-            }
-            else
-            {
-            InstallPrefix(harmony, playGames,
-                method => method.Name == "GetIdToken" && method.ReturnType == typeof(string) && method.GetParameters().Length == 0,
-                nameof(DeliverToken), "PlayGamesPlatform.GetIdToken");
-
-            InstallPrefix(harmony, playGames,
-                method => method.Name == "IsAuthenticated" && method.ReturnType == typeof(bool) && method.GetParameters().Length == 0,
-                nameof(ReportAuthenticated), "PlayGamesPlatform.IsAuthenticated");
-
-            InstallPrefix(harmony, playGames,
-                method => method.Name == "Authenticate" &&
-                          method.GetParameters().Any(parameter => parameter.ParameterType.Name == "SignInInteractivity") &&
-                          method.GetParameters().Length >= 2,
-                nameof(RespondAuthenticate), "PlayGamesPlatform.Authenticate(SignInInteractivity, …)");
-            }
-
-            // EOSManager in this Among Us build calls AndroidClient directly
-            // (visible in the game's stack trace), bypassing the platform facade.
-            // Patch the concrete client too, otherwise the native Google sign-in
-            // still runs and can fail with GmsClient status 17.
-            var androidClient = AccessTools.TypeByName("GooglePlayGames.Android.AndroidClient");
-            if (androidClient == null)
-            {
-                AuthLog("ERROR", "AndroidClient não encontrado; o login nativo pode continuar sem a ponte.");
-            }
-            else
-            {
-                InstallPrefix(harmony, androidClient,
-                    method => method.Name == "GetIdToken" && method.ReturnType == typeof(string) && method.GetParameters().Length == 0,
-                    nameof(DeliverToken), "AndroidClient.GetIdToken");
-
-                InstallPrefix(harmony, androidClient,
-                    method => method.Name == "IsAuthenticated" && method.ReturnType == typeof(bool) && method.GetParameters().Length == 0,
-                    nameof(ReportAuthenticated), "AndroidClient.IsAuthenticated");
-
-                InstallPrefix(harmony, androidClient,
-                    method => method.Name == "Authenticate" &&
-                              method.GetParameters().Length >= 2 &&
-                              method.GetParameters()[0].ParameterType == typeof(bool),
-                    nameof(RespondAuthenticate), "AndroidClient.Authenticate(Boolean, …)");
-            }
-
-            var eosManager = AccessTools.TypeByName("EOSManager");
-            if (eosManager != null)
-            {
-                try
-                {
-                    // StartInitialLoginFlow runs before Player.Account is fully loaded.
-                    // Change LoginStatus only after EOS has processed Google's callback.
-                    var authenticated = eosManager.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
-                                                               BindingFlags.Instance | BindingFlags.Static)
-                        .FirstOrDefault(method => method.Name == "OnGoogleAuthenticated");
-                    var postfix = typeof(Plugin).GetMethod(nameof(MarkFullAccount),
-                        BindingFlags.NonPublic | BindingFlags.Static);
-                    if (authenticated == null || postfix == null)
-                        AuthLog("ERROR", "EOSManager.OnGoogleAuthenticated não encontrado; LoginStatus não será ajustado.");
-                    else
-                    {
-                        var diagnosticPrefix = typeof(Plugin).GetMethod(nameof(DiagnoseGoogleAuthCallback),
-                            BindingFlags.NonPublic | BindingFlags.Static);
-                        harmony.Patch(authenticated,
-                            prefix: diagnosticPrefix == null ? null : new HarmonyMethod(diagnosticPrefix),
-                            postfix: new HarmonyMethod(postfix));
-                        AuthLog("INFO", "Interceptação instalada: EOSManager.OnGoogleAuthenticated (diagnóstico do callback + postfix).");
-                    }
-                }
-                catch (Exception error)
-                {
-                    AuthLog("ERROR", "Falha ao interceptar OnGoogleAuthenticated: " + error.GetType().Name);
-                }
-            }
-            else
-            {
-                AuthLog("WARN", "EOSManager não foi encontrado; ajuste de LoginStatus indisponível.");
-            }
+            // Follow the CriCri/EriMods-style bridge: only supply the official
+            // Innersloth Google ID token when the game asks for it. Do not fake
+            // Play Games Authenticate callbacks or force the game's account status.
+            InstallGoogleTokenHook(harmony, "GooglePlayGames.PlayGamesPlatform");
+            InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidClient");
+            InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidTokenClient");
         }
 
+        private static void InstallGoogleTokenHook(Harmony harmony, string typeName)
+        {
+            try
+            {
+                var owner = AccessTools.TypeByName(typeName);
+                if (owner == null)
+                {
+                    AuthLog("WARN", "Tipo Google Play Games não encontrado: " + typeName);
+                    return;
+                }
 
+                InstallPrefix(harmony, owner,
+                    method => method.Name == "GetIdToken" &&
+                              method.ReturnType == typeof(string),
+                    nameof(DeliverToken), typeName + ".GetIdToken");
+            }
+            catch (Exception error)
+            {
+                AuthLog("ERROR", "Falha ao preparar " + typeName + ".GetIdToken: " + error.GetType().Name);
+            }
+        }
 
         private static void InstallBirthDateBridge(Harmony harmony)
         {
@@ -654,11 +598,8 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
-                if (state != TokenState.Missing)
-                {
-                    __result = string.Empty;
-                    return false;
-                }
+                // Invalid, expired or missing local credentials must never suppress
+                // the game's own authentication path. Only a validated token is injected.
                 return true;
             }
 
@@ -669,189 +610,5 @@ namespace EoUserMods.Account
             return false;
         }
 
-        private static bool ReportAuthenticated(ref bool __result)
-        {
-            var state = ReadToken(out _, out _);
-            if (state != TokenState.Valid)
-            {
-                ReportProblem(state);
-                return true;
-            }
-
-            __result = true;
-            _lastReportedProblem = null;
-            AuthLog("INFO", "IsAuthenticated respondido como true usando token local validado.");
-            return false;
-        }
-
-        private static bool RespondAuthenticate(object[] __args)
-        {
-            var state = ReadToken(out _, out _);
-            if (state != TokenState.Valid)
-            {
-                ReportProblem(state);
-                AuthLog("WARN", "LOGIN NATIVO LIBERADO: token local em estado " + state + ".");
-                _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] Se o Android registrar SignInRequest status code 17 / SIGN_IN_FAILED: significa que o Google Play Games falhou ao autenticar a conta. Esse código, sozinho, NÃO informa a causa raiz. Verifique conta Google selecionada no Play Games, Google Play Services atualizado/conectado, configuração OAuth (nome do pacote + SHA-1 do certificado) e autorização do app no projeto Google Cloud. O status 17 vem do serviço Google Play, não do servidor Innersloth. Consulte as linhas [UserMods Auth] anteriores para ver se o JWT foi encontrado/validado e se os hooks AndroidClient foram instalados.");
-                return true;
-            }
-
-            if (_authenticateAnswered)
-            {
-                _instance?.Log.LogInfo("[account] Authenticate repetido depois do sucesso; ignorando a repetição.");
-                return false;
-            }
-
-            try
-            {
-                // The callback can be a regular .NET delegate or an IL2CPP wrapper.
-                // Reflection keeps this bridge independent from a particular
-                // GooglePlayGames package version.
-                var callback = (__args ?? Array.Empty<object>())
-                    .FirstOrDefault(argument =>
-                        argument != null &&
-                        argument.GetType().GetMethod("Invoke",
-                            BindingFlags.Public | BindingFlags.Instance) != null);
-
-                if (callback == null)
-                {
-                    AuthLog("ERROR", "FALHA: Authenticate interceptado sem callback compatível; o fluxo nativo será tentado.");
-                    return true;
-                }
-
-                var invoke = callback.GetType().GetMethod("Invoke",
-                    BindingFlags.Public | BindingFlags.Instance);
-                var parameters = invoke?.GetParameters();
-                if (invoke == null || parameters == null || parameters.Length != 1)
-                {
-                    AuthLog("ERROR", "FALHA: assinatura do callback Authenticate não reconhecida; o fluxo nativo será tentado.");
-                    return true;
-                }
-
-                var parameterType = parameters[0].ParameterType;
-                AuthLog("INFO", "Callback de Authenticate reconhecido: " +
-                    callback.GetType().FullName + " -> " + parameterType.FullName);
-                object success;
-                if (parameterType.IsEnum)
-                    success = Enum.Parse(parameterType, "Success", ignoreCase: true);
-                else if (parameterType == typeof(int))
-                    success = 0;
-                else
-                    success = Activator.CreateInstance(parameterType)
-                              ?? throw new InvalidOperationException("Não foi possível criar o resultado de autenticação.");
-
-                invoke.Invoke(callback, new[] { success });
-                _authenticateAnswered = true;
-                AuthLog("INFO", "Authenticate concluído pela ponte; login nativo do Google ignorado.");
-                return false;
-            }
-            catch (Exception error)
-            {
-                AuthLog("ERROR", "FALHA ao responder Authenticate: " +
-                        (error.InnerException?.GetType().Name ?? error.GetType().Name));
-                _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] A ponte não concluiu Authenticate e o fluxo nativo poderá ser executado. Se aparecer status 17 (SIGN_IN_FAILED), é uma falha de autenticação do Google Play Games; confira conta Google, Play Services e configuração OAuth (package name/SHA-1). Isso não prova falha da conta Innersloth.");
-                return true;
-            }
-        }
-
-        private static void DiagnoseGoogleAuthCallback(object[] __args)
-        {
-            if (__args == null || __args.Length == 0)
-                return;
-
-            foreach (var result in __args)
-            {
-                if (result == null) continue;
-                try
-                {
-                    var type = result.GetType();
-                    var numericCode = -1;
-                    if (type.IsEnum)
-                        numericCode = Convert.ToInt32(result, CultureInfo.InvariantCulture);
-                    else if (result is int intCode)
-                        numericCode = intCode;
-
-                    var details = new StringBuilder();
-                    details.Append("tipo=").Append(type.FullName)
-                        .Append("; valor=").Append(result)
-                        .Append("; código=").Append(numericCode);
-
-                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
-                                               BindingFlags.Instance;
-                    foreach (var member in type.GetMembers(flags))
-                    {
-                        try
-                        {
-                            object? value = null;
-                            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0 &&
-                                property.GetGetMethod(true) != null)
-                                value = property.GetValue(result);
-                            else if (member is FieldInfo field)
-                                value = field.GetValue(result);
-                            if (value == null || value is Delegate) continue;
-
-                            var memberType = value.GetType();
-                            if (memberType.IsPrimitive || memberType.IsEnum || value is string)
-                                details.Append("; ").Append(member.Name).Append('=').Append(value);
-                            else if (value is Exception exception)
-                                details.Append("; ").Append(member.Name).Append('=')
-                                    .Append(exception.GetType().Name).Append(": ").Append(exception.Message);
-                        }
-                        catch { }
-                    }
-
-                    AuthLog("INFO", "[CALLBACK GOOGLE] " + details);
-
-                    if (numericCode == 17)
-                    {
-                        AuthLog("ERROR", "ERRO 17 CONFIRMADO: SIGN_IN_FAILED.");
-                        AuthLog("ERROR", "CAUSA: o status 17, isoladamente, não contém a causa raiz. O callback não forneceu um motivo mais específico; não é possível afirmar que seja OAuth, SHA-1 ou conta Google sem evidência adicional.");
-                        AuthLog("ERROR", "INVESTIGAÇÃO: use os campos acima. Se não houver detalhe adicional, verificar configuração OAuth do app (package name + SHA-1 do certificado usado para assinar este APK), cliente OAuth Android correto, conta selecionada e estado do Google Play Services.");
-                    }
-                }
-                catch (Exception error)
-                {
-                    AuthLog("WARN", "Não foi possível interpretar o callback Google: " + error.GetType().Name);
-                }
-            }
-        }
-
-        private static void MarkFullAccount()
-        {
-            if (ReadToken(out _, out _) != TokenState.Valid)
-                return;
-
-            try
-            {
-                var dataManager = AccessTools.TypeByName("AmongUs.Data.DataManager");
-                var playerProperty = dataManager == null ? null : AccessTools.Property(dataManager, "Player");
-                var player = playerProperty?.GetValue(null);
-                if (player == null)
-                    return;
-
-                var playerType = player.GetType();
-                var accountProperty = AccessTools.Property(playerType, "Account") ??
-                                      AccessTools.Property(playerType, "account");
-                var account = accountProperty?.GetValue(player);
-                if (account == null)
-                    return;
-
-                var statusProperty = AccessTools.Property(account.GetType(), "LoginStatus");
-                if (statusProperty == null)
-                    return;
-
-                var currentStatus = Convert.ToInt32(statusProperty.GetValue(account));
-                AuthLog("INFO", "LoginStatus após OnGoogleAuthenticated: " + currentStatus);
-                // EriMods changes only the temporary-account state (3) to full-account (1).
-                if (currentStatus == 3)
-                {
-                    statusProperty.SetValue(account, Enum.ToObject(statusProperty.PropertyType, 1));
-                    _instance?.Log.LogInfo("[account] LoginStatus temporário convertido para conta completa.");
-                }
-            }
-            catch (Exception error)
-            {
-                _instance?.Log.LogWarning("[account] não consegui ajustar LoginStatus: " + error.GetType().Name);
-            }
-        }
     }
 }
