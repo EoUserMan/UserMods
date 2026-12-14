@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Globalization;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using BepInEx.Logging;
 using HarmonyLib;
 
 namespace EoUserMods.Account
@@ -29,6 +30,8 @@ namespace EoUserMods.Account
         private static readonly object GoogleHookLock = new object();
         private static readonly HashSet<MethodBase> PatchedGoogleMethods = new HashSet<MethodBase>();
         private static AssemblyLoadEventHandler? _googleAssemblyLoadHandler;
+        private static EosLoginLogListener? _eosLoginLogListener;
+        private static volatile bool _waitingForEosResponse;
 
         public override void Load()
         {
@@ -51,6 +54,12 @@ namespace EoUserMods.Account
                 }
             };
             AppDomain.CurrentDomain.AssemblyLoad += _googleAssemblyLoadHandler;
+
+            if (_eosLoginLogListener == null)
+            {
+                _eosLoginLogListener = new EosLoginLogListener();
+                Logger.Listeners.Add(_eosLoginLogListener);
+            }
 
             AuthLog("INFO", "=== DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
             AuthLog("INFO", "Plugin carregado: SIM");
@@ -462,6 +471,32 @@ namespace EoUserMods.Account
             return false;
         }
 
+        // Mirrors CriCri Mods: observe the game's own EOS result instead of patching
+        // EOS internals or manufacturing a successful login state.
+        private sealed class EosLoginLogListener : ILogListener
+        {
+            public LogLevel LogLevelFilter => LogLevel.All;
+
+            public void LogEvent(object sender, LogEventArgs e)
+            {
+                if (!_waitingForEosResponse || e?.Source == null ||
+                    !string.Equals(e.Source.SourceName, "Unity", StringComparison.Ordinal))
+                    return;
+
+                var message = e.Data?.ToString();
+                const string marker = "Connect platform Login Callback ";
+                var index = message == null ? -1 : message.IndexOf(marker, StringComparison.Ordinal);
+                if (index < 0)
+                    return;
+
+                var result = message.Substring(index + marker.Length).Trim();
+                _waitingForEosResponse = false;
+                AuthLog("INFO", "Resposta real da Epic no Connect platform Login Callback: " + result);
+            }
+
+            public void Dispose() { }
+        }
+
         private static readonly object AuthLogLock = new object();
 
         // Persist authentication diagnostics separately from BepInEx LogOutput.log.
@@ -664,6 +699,7 @@ namespace EoUserMods.Account
             }
 
             __result = token;
+            _waitingForEosResponse = true;
             _lastReportedProblem = null;
             AuthLog("INFO", "Token local validado e entregue ao cliente Google Play Games; JWT omitido. Expira às " +
                     DateTimeOffset.FromUnixTimeSeconds(expiry).ToLocalTime().ToString("HH:mm") + ".");
