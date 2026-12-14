@@ -43,6 +43,23 @@ class _LogsPageState extends State<LogsPage> {
       final snapshot = '\n===== Captura UserMods: $stamp =====\n'
           '${text.isEmpty ? 'O Android não retornou linhas de log nesta captura.' : text}\n';
       await file.writeAsString(snapshot, mode: FileMode.append, flush: true);
+
+      // Keep the authentication plugin's private log as its own selectable file.
+      // The native collector embeds local files under a stable ARQUIVO header.
+      final authHeader = RegExp(r'===== ARQUIVO: [^\\n]*usermods-auth\\.log[^\\n]* =====\\n');
+      final authMatch = authHeader.firstMatch(text);
+      if (authMatch != null) {
+        final nextHeader = text.indexOf('\\n===== ARQUIVO:', authMatch.end);
+        final authContents = text.substring(
+          authMatch.end,
+          nextHeader >= 0 ? nextHeader : text.length,
+        ).trim();
+        if (authContents.isNotEmpty) {
+          final authFile = File('${dir.path}/usermods-auth.log');
+          await authFile.writeAsString(authContents + '\\n', flush: true);
+        }
+      }
+
       if (await file.length() > _maxSavedBytes) {
         final all = await file.readAsString();
         final keep = all.length > 800000 ? all.substring(all.length - 800000) : all;
