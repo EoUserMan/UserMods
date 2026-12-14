@@ -60,6 +60,30 @@ MAIN="$APP/src/main"
 mkdir -p "$MAIN/java/dev/allofus/fusioncore" "$MAIN/assets" "$MAIN/jniLibs/arm64-v8a" "$MAIN/proto"
 
 cp -R "$SRC/java/dev/allofus/fusioncore/." "$MAIN/java/dev/allofus/fusioncore/"
+cp "tool/fusioncore/mods/UserModsModsManager.java" "$MAIN/java/dev/allofus/fusioncore/tools/UserModsModsManager.java"
+
+# Bridge UserMods' profile and imported-DLL selections into the same Bootstrap
+# preparation phase where CriCri installs its packaged plugins.
+python3 - "$MAIN/java/dev/allofus/fusioncore/BootstrapActivity.java" <<'PYUSERMODS'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+needle = "java.util.Set<String> oficiais = ModsManager.install(appContext, bepInExDir);"
+replacement = needle + """
+            java.util.Set<String> userModsPlugins = UserModsModsManager.install(
+                    appContext,
+                    bepInExDir,
+                    getIntent().getStringArrayListExtra("usermods_selected_mods"),
+                    getIntent().getStringArrayListExtra("usermods_imported_dlls"));
+            oficiais.addAll(userModsPlugins);
+"""
+if "UserModsModsManager.install(" not in s:
+    if s.count(needle) != 1:
+        raise SystemExit("Expected unique ModsManager.install call in FusionCore BootstrapActivity")
+    s = s.replace(needle, replacement, 1)
+p.write_text(s)
+PYUSERMODS
 
 # UserMods: do not inject FusionCore's floating loading UI over the Among Us activity.
 # Keep the native loading callbacks available, but omit the overlay view entirely.
