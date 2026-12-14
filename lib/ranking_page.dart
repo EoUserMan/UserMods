@@ -19,17 +19,14 @@ class _RankingPageState extends State<RankingPage> {
   }
 
   Future<List<Map<String, dynamic>>> _loadRanking() async {
-    var request = _client.from('ranking_leaderboard').select(
+    final query = _client.from('ranking_leaderboard').select(
       'user_id,display_name,matches_played,playtime_seconds,wrong_votes,teammate_votes,bad_vote_score,updated_at',
     );
-    if (_category == 0) {
-      request = request.order('matches_played', ascending: false);
-    } else if (_category == 1) {
-      request = request.order('playtime_seconds', ascending: false);
-    } else {
-      request = request.order('bad_vote_score', ascending: false);
-    }
-    final rows = await request.order('updated_at', ascending: true).limit(50);
+    final rows = _category == 0
+        ? await query.order('matches_played', ascending: false).order('updated_at').limit(50)
+        : _category == 1
+            ? await query.order('playtime_seconds', ascending: false).order('updated_at').limit(50)
+            : await query.order('bad_vote_score', ascending: false).order('updated_at').limit(50);
     return List<Map<String, dynamic>>.from(rows);
   }
 
