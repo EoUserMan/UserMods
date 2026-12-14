@@ -286,6 +286,22 @@ class MainActivity : FlutterActivity() {
             "O login Innersloth expirou ou está inválido. Entre novamente pela página da Innersloth."
         }
         validateGoogleToken(token, expiry)
+
+        // Match CriCri Mods: when an explicit, valid Innersloth Google login is
+        // prepared, discard only this app local EOS Device ID guest credential.
+        // This prevents EOS from reusing the guest identity during Google login.
+        val guestPrefsFile = File(applicationInfo.dataDir, "shared_prefs/EOS_KeychainPreferences.xml")
+        if (guestPrefsFile.exists()) {
+            val removed = deleteSharedPreferences("EOS_KeychainPreferences")
+            Log.i(
+                "UserModsAuth",
+                "Credencial EOS Guest local descartada antes do login Google: " + removed +
+                    "; arquivo restante=" + guestPrefsFile.exists() + "."
+            )
+        } else {
+            Log.i("UserModsAuth", "Nenhuma credencial EOS Guest local encontrada antes do login Google.")
+        }
+
         writeEriModsToken(token)
         Log.i("UserModsAuth", "Token Innersloth preparado no arquivo privado para o plugin de autenticação; credencial não registrada no log.")
     }
