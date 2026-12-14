@@ -389,10 +389,14 @@ class MainActivity : FlutterActivity() {
                             logPlayGamesEnvironment()
                             prepareEriModsLoginForGame()
                             prepareUserModsBirthDateForGame()
+                            val selectedMods = call.argument<List<String>>("selectedMods") ?: emptyList()
+                            val importedDlls = call.argument<List<String>>("importedDlls") ?: emptyList()
                             val intent = Intent().setClassName(packageName, bootstrapClass).apply {
                                 putExtra("target_package", amongUsPackage)
                                 putExtra("og_libunity", false)
                                 putExtra("use_il2cpp2mono", false)
+                                putStringArrayListExtra("usermods_selected_mods", ArrayList(selectedMods))
+                                putStringArrayListExtra("usermods_imported_dlls", ArrayList(importedDlls))
                             }
                             startActivity(intent)
                             result.success(true)
