@@ -107,7 +107,7 @@ namespace EoUserMods.Account
                     var postfix = typeof(Plugin).GetMethod(nameof(MarkFullAccount),
                         BindingFlags.NonPublic | BindingFlags.Static);
                     if (authenticated == null || postfix == null)
-                        Log.LogError("[UserMods Auth] EOSManager.OnGoogleAuthenticated não encontrado; LoginStatus não será ajustado.");
+                        AuthLog("ERROR", "EOSManager.OnGoogleAuthenticated não encontrado; LoginStatus não será ajustado.");
                     else
                     {
                         var diagnosticPrefix = typeof(Plugin).GetMethod(nameof(DiagnoseGoogleAuthCallback),
@@ -603,7 +603,7 @@ namespace EoUserMods.Account
                     if (_lastReportedProblem != "aud:" + receivedAudience)
                     {
                         _lastReportedProblem = "aud:" + receivedAudience;
-                        _instance?.Log.LogError("[UserMods Auth] AUDIENCE DO TOKEN NÃO CONFERE. Recebida=" +
+                        AuthLog("ERROR", "AUDIENCE DO TOKEN NÃO CONFERE. Recebida=" +
                             (receivedAudience ?? "(null)") + "; esperada=" + GoogleClientId + ". JWT não foi exibido.");
                     }
                     return TokenState.WrongAudience;
@@ -622,7 +622,7 @@ namespace EoUserMods.Account
             {
                 token = string.Empty;
                 expiry = 0;
-                _instance?.Log.LogError("[UserMods Auth] ERRO LENDO TOKEN: " + error.GetType().Name);
+                AuthLog("ERROR", "ERRO LENDO TOKEN: " + error.GetType().Name);
                 return TokenState.ReadError;
             }
         }
@@ -714,7 +714,7 @@ namespace EoUserMods.Account
 
                 if (callback == null)
                 {
-                    _instance?.Log.LogError("[UserMods Auth] FALHA: Authenticate interceptado sem callback compatível; o fluxo nativo será tentado.");
+                    AuthLog("ERROR", "FALHA: Authenticate interceptado sem callback compatível; o fluxo nativo será tentado.");
                     return true;
                 }
 
@@ -723,7 +723,7 @@ namespace EoUserMods.Account
                 var parameters = invoke?.GetParameters();
                 if (invoke == null || parameters == null || parameters.Length != 1)
                 {
-                    _instance?.Log.LogError("[UserMods Auth] FALHA: assinatura do callback Authenticate não reconhecida; o fluxo nativo será tentado.");
+                    AuthLog("ERROR", "FALHA: assinatura do callback Authenticate não reconhecida; o fluxo nativo será tentado.");
                     return true;
                 }
 
@@ -804,13 +804,13 @@ namespace EoUserMods.Account
                     if (numericCode == 17)
                     {
                         AuthLog("ERROR", "ERRO 17 CONFIRMADO: SIGN_IN_FAILED.");
-                        _instance?.Log.LogError("[UserMods Auth] CAUSA: o status 17, isoladamente, não contém a causa raiz. O callback não forneceu um motivo mais específico; não é possível afirmar que seja OAuth, SHA-1 ou conta Google sem evidência adicional.");
+                        AuthLog("ERROR", "CAUSA: o status 17, isoladamente, não contém a causa raiz. O callback não forneceu um motivo mais específico; não é possível afirmar que seja OAuth, SHA-1 ou conta Google sem evidência adicional.");
                         AuthLog("ERROR", "INVESTIGAÇÃO: use os campos acima. Se não houver detalhe adicional, verificar configuração OAuth do app (package name + SHA-1 do certificado usado para assinar este APK), cliente OAuth Android correto, conta selecionada e estado do Google Play Services.");
                     }
                 }
                 catch (Exception error)
                 {
-                    _instance?.Log.LogWarning("[UserMods Auth] Não foi possível interpretar o callback Google: " + error.GetType().Name);
+                    AuthLog("WARN", "Não foi possível interpretar o callback Google: " + error.GetType().Name);
                 }
             }
         }
