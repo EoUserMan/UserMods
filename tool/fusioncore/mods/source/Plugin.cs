@@ -31,28 +31,28 @@ namespace EoUserMods.Account
             _instance = this;
             var harmony = new Harmony(PluginId);
 
-            Log.LogInfo("[UserMods Auth] === DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
-            Log.LogInfo("[UserMods Auth] Plugin carregado: SIM");
+            AuthLog("INFO", "=== DIAGNÓSTICO DE AUTENTICAÇÃO INICIADO ===");
+            AuthLog("INFO", "Plugin carregado: SIM");
             InstallBirthDateBridge(harmony);
 
             try
             {
                 _tokenPath = Path.Combine(PrivateFilesDirectory(), TokenFileName);
-                Log.LogInfo("[UserMods Auth] Diretório privado resolvido: " + Path.GetDirectoryName(_tokenPath));
-                Log.LogInfo("[UserMods Auth] Arquivo de token encontrado: " + (File.Exists(_tokenPath) ? "SIM" : "NÃO"));
+                AuthLog("INFO", "Diretório privado resolvido; arquivo de diagnóstico e token usam o filesDir do processo.");
+                AuthLog("INFO", "Arquivo de token encontrado: " + (File.Exists(_tokenPath) ? "SIM" : "NÃO"));
             }
             catch (Exception error)
             {
-                Log.LogError("[UserMods Auth] FALHA: não foi possível localizar o diretório privado: " + error.GetType().Name);
+                AuthLog("ERROR", "FALHA ao localizar diretório privado: " + error.GetType().Name);
             }
 
             var playGames = AccessTools.TypeByName("GooglePlayGames.PlayGamesPlatform");
             if (playGames == null)
             {
-                Log.LogWarning("[account] PlayGamesPlatform não foi encontrado no jogo; login por token indisponível.");
-                return;
+                AuthLog("WARN", "PlayGamesPlatform não encontrado; continuando a inicialização para tentar AndroidClient diretamente.");
             }
-
+            else
+            {
             InstallPrefix(harmony, playGames,
                 method => method.Name == "GetIdToken" && method.ReturnType == typeof(string) && method.GetParameters().Length == 0,
                 nameof(DeliverToken), "PlayGamesPlatform.GetIdToken");
@@ -66,6 +66,7 @@ namespace EoUserMods.Account
                           method.GetParameters().Any(parameter => parameter.ParameterType.Name == "SignInInteractivity") &&
                           method.GetParameters().Length >= 2,
                 nameof(RespondAuthenticate), "PlayGamesPlatform.Authenticate(SignInInteractivity, …)");
+            }
 
             // EOSManager in this Among Us build calls AndroidClient directly
             // (visible in the game's stack trace), bypassing the platform facade.
@@ -74,7 +75,7 @@ namespace EoUserMods.Account
             var androidClient = AccessTools.TypeByName("GooglePlayGames.Android.AndroidClient");
             if (androidClient == null)
             {
-                _instance?.Log.LogError("[UserMods Auth] FALHA: AndroidClient não encontrado; o login nativo pode continuar sem a ponte.");
+                AuthLog("ERROR", "AndroidClient não encontrado; o login nativo pode continuar sem a ponte.");
             }
             else
             {
@@ -114,17 +115,17 @@ namespace EoUserMods.Account
                         harmony.Patch(authenticated,
                             prefix: diagnosticPrefix == null ? null : new HarmonyMethod(diagnosticPrefix),
                             postfix: new HarmonyMethod(postfix));
-                        Log.LogInfo("[UserMods Auth] Interceptação instalada: EOSManager.OnGoogleAuthenticated (diagnóstico do callback + postfix).");
+                        AuthLog("INFO", "Interceptação instalada: EOSManager.OnGoogleAuthenticated (diagnóstico do callback + postfix).");
                     }
                 }
                 catch (Exception error)
                 {
-                    Log.LogError("[UserMods Auth] Falha ao interceptar OnGoogleAuthenticated: " + error.GetType().Name);
+                    AuthLog("ERROR", "Falha ao interceptar OnGoogleAuthenticated: " + error.GetType().Name);
                 }
             }
             else
             {
-                Log.LogWarning("[UserMods Auth] EOSManager não foi encontrado; ajuste de LoginStatus indisponível.");
+                AuthLog("WARN", "EOSManager não foi encontrado; ajuste de LoginStatus indisponível.");
             }
         }
 
@@ -460,6 +461,40 @@ namespace EoUserMods.Account
             return false;
         }
 
+        private static readonly object AuthLogLock = new object();
+
+        // Persist authentication diagnostics separately from BepInEx LogOutput.log.
+        // The Android Logs screen reads this file directly through MainActivity.
+        private static void AuthLog(string level, string message)
+        {
+            var line = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture) +
+                       " [UserMods Auth][" + level + "] " + message;
+            try
+            {
+                lock (AuthLogLock)
+                {
+                    var path = Path.Combine(PrivateFilesDirectory(), "usermods-auth.log");
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
+                    var info = new FileInfo(path);
+                    if (info.Length > 512 * 1024)
+                    {
+                        var tail = File.ReadAllLines(path).TakeLast(1500);
+                        File.WriteAllLines(path, tail, Encoding.UTF8);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                _instance?.Log.LogWarning("[UserMods Auth] Não foi possível persistir diagnóstico: " + error.GetType().Name);
+            }
+
+            if (_instance == null) return;
+            if (level == "ERROR") _instance.Log.LogError(line);
+            else if (level == "WARN") _instance.Log.LogWarning(line);
+            else _instance.Log.LogInfo(line);
+        }
+
         private static string PrivateFilesDirectory()
         {
             // FusionCore runs the game inside the host app process. Resolve that app's
@@ -501,16 +536,16 @@ namespace EoUserMods.Account
 
                 if (target == null || prefix == null)
                 {
-                    _instance?.Log.LogError("[UserMods Auth] INTERCEPTAÇÃO NÃO INSTALADA: " + description + ".");
+                    AuthLog("ERROR", "INTERCEPTAÇÃO NÃO INSTALADA: " + description + ".");
                     return;
                 }
 
                 harmony.Patch(target, prefix: new HarmonyMethod(prefix));
-                _instance?.Log.LogInfo("[UserMods Auth] Interceptação instalada: " + description);
+                AuthLog("INFO", "Interceptação instalada: " + description);
             }
             catch (Exception error)
             {
-                _instance?.Log.LogError("[UserMods Auth] FALHA ao instalar interceptação " + description + ": " + error.GetType().Name);
+                AuthLog("ERROR", "FALHA ao instalar interceptação " + description + ": " + error.GetType().Name);
             }
         }
 
@@ -610,7 +645,7 @@ namespace EoUserMods.Account
                 return;
 
             _lastReportedProblem = message;
-            _instance?.Log.LogError("[UserMods Auth] FALHA IDENTIFICADA: " + message);
+            AuthLog("ERROR", "FALHA IDENTIFICADA: " + message);
         }
 
         private static bool DeliverToken(ref string __result)
@@ -629,8 +664,8 @@ namespace EoUserMods.Account
 
             __result = token;
             _lastReportedProblem = null;
-            _instance?.Log.LogInfo("[account] token Innersloth entregue ao Google Play Games do jogo (expira em " +
-                                   DateTimeOffset.FromUnixTimeSeconds(expiry).ToLocalTime().ToString("HH:mm") + ").");
+            AuthLog("INFO", "Token local validado e entregue ao cliente Google Play Games; JWT omitido. Expira às " +
+                    DateTimeOffset.FromUnixTimeSeconds(expiry).ToLocalTime().ToString("HH:mm") + ".");
             return false;
         }
 
@@ -645,6 +680,7 @@ namespace EoUserMods.Account
 
             __result = true;
             _lastReportedProblem = null;
+            AuthLog("INFO", "IsAuthenticated respondido como true usando token local validado.");
             return false;
         }
 
@@ -654,7 +690,7 @@ namespace EoUserMods.Account
             if (state != TokenState.Valid)
             {
                 ReportProblem(state);
-                _instance?.Log.LogWarning("[UserMods Auth] LOGIN NATIVO LIBERADO: token local em estado " + state + ".");
+                AuthLog("WARN", "LOGIN NATIVO LIBERADO: token local em estado " + state + ".");
                 _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] Se o Android registrar SignInRequest status code 17 / SIGN_IN_FAILED: significa que o Google Play Games falhou ao autenticar a conta. Esse código, sozinho, NÃO informa a causa raiz. Verifique conta Google selecionada no Play Games, Google Play Services atualizado/conectado, configuração OAuth (nome do pacote + SHA-1 do certificado) e autorização do app no projeto Google Cloud. O status 17 vem do serviço Google Play, não do servidor Innersloth. Consulte as linhas [UserMods Auth] anteriores para ver se o JWT foi encontrado/validado e se os hooks AndroidClient foram instalados.");
                 return true;
             }
@@ -692,7 +728,7 @@ namespace EoUserMods.Account
                 }
 
                 var parameterType = parameters[0].ParameterType;
-                _instance?.Log.LogInfo("[UserMods Auth] Callback de Authenticate reconhecido: " +
+                AuthLog("INFO", "Callback de Authenticate reconhecido: " +
                     callback.GetType().FullName + " -> " + parameterType.FullName);
                 object success;
                 if (parameterType.IsEnum)
@@ -705,13 +741,13 @@ namespace EoUserMods.Account
 
                 invoke.Invoke(callback, new[] { success });
                 _authenticateAnswered = true;
-                _instance?.Log.LogInfo("[UserMods Auth] Authenticate concluído pela ponte; login nativo do Google ignorado.");
+                AuthLog("INFO", "Authenticate concluído pela ponte; login nativo do Google ignorado.");
                 return false;
             }
             catch (Exception error)
             {
-                _instance?.Log.LogError("[UserMods Auth] FALHA ao responder Authenticate: " +
-                                        (error.InnerException?.GetType().Name ?? error.GetType().Name));
+                AuthLog("ERROR", "FALHA ao responder Authenticate: " +
+                        (error.InnerException?.GetType().Name ?? error.GetType().Name));
                 _instance?.Log.LogError("[UserMods Auth][DIAGNÓSTICO GPGS] A ponte não concluiu Authenticate e o fluxo nativo poderá ser executado. Se aparecer status 17 (SIGN_IN_FAILED), é uma falha de autenticação do Google Play Games; confira conta Google, Play Services e configuração OAuth (package name/SHA-1). Isso não prova falha da conta Innersloth.");
                 return true;
             }
@@ -763,13 +799,13 @@ namespace EoUserMods.Account
                         catch { }
                     }
 
-                    _instance?.Log.LogInfo("[UserMods Auth][CALLBACK GOOGLE] " + details);
+                    AuthLog("INFO", "[CALLBACK GOOGLE] " + details);
 
                     if (numericCode == 17)
                     {
-                        _instance?.Log.LogError("[UserMods Auth] ERRO 17 CONFIRMADO: SIGN_IN_FAILED.");
+                        AuthLog("ERROR", "ERRO 17 CONFIRMADO: SIGN_IN_FAILED.");
                         _instance?.Log.LogError("[UserMods Auth] CAUSA: o status 17, isoladamente, não contém a causa raiz. O callback não forneceu um motivo mais específico; não é possível afirmar que seja OAuth, SHA-1 ou conta Google sem evidência adicional.");
-                        _instance?.Log.LogError("[UserMods Auth] INVESTIGAÇÃO: use os campos acima. Se não houver detalhe adicional, verificar configuração OAuth do app (package name + SHA-1 do certificado usado para assinar este APK), cliente OAuth Android correto, conta selecionada e estado do Google Play Services.");
+                        AuthLog("ERROR", "INVESTIGAÇÃO: use os campos acima. Se não houver detalhe adicional, verificar configuração OAuth do app (package name + SHA-1 do certificado usado para assinar este APK), cliente OAuth Android correto, conta selecionada e estado do Google Play Services.");
                     }
                 }
                 catch (Exception error)
@@ -804,7 +840,7 @@ namespace EoUserMods.Account
                     return;
 
                 var currentStatus = Convert.ToInt32(statusProperty.GetValue(account));
-                _instance?.Log.LogInfo("[UserMods Auth] LoginStatus após OnGoogleAuthenticated: " + currentStatus);
+                AuthLog("INFO", "LoginStatus após OnGoogleAuthenticated: " + currentStatus);
                 // EriMods changes only the temporary-account state (3) to full-account (1).
                 if (currentStatus == 3)
                 {
