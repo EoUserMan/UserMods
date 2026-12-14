@@ -51,6 +51,7 @@ namespace EoUserMods.Account
                     AuthLog("INFO", "Biblioteca Google Play Games carregada: " + assemblyName +
                         "; repetindo instalação das interceptações.");
                     InstallGoogleTokenHooks(harmony);
+                    InstallEosDiagnosticHooks(harmony);
                 }
             };
             AppDomain.CurrentDomain.AssemblyLoad += _googleAssemblyLoadHandler;
@@ -76,11 +77,11 @@ namespace EoUserMods.Account
                 AuthLog("ERROR", "FALHA ao localizar diretório privado: " + error.GetType().Name);
             }
 
-            // The official Innersloth callback supplies a real Google ID token.
-            // Complete only the Play Games client handshake when that token is valid,
-            // then return the actual token from GetIdToken. EOS still validates the
-            // credential server-side; we never force EOS LoginStatus or account state.
+            // Follow CriCri Mods: intercept only GetIdToken and observe the game's
+            // real EOS flow. Never manufacture Google Authenticate success or mutate
+            // EOS account/login state.
             InstallGoogleTokenHooks(harmony);
+            InstallEosDiagnosticHooks(harmony);
         }
 
         private static void InstallGoogleTokenHooks(Harmony harmony)
@@ -471,6 +472,77 @@ namespace EoUserMods.Account
             return false;
         }
 
+        // Read-only lifecycle diagnostics matching CriCri's EOSManager hooks.
+        // These hooks only record which branch the game takes; they never change it.
+        private static readonly HashSet<MethodBase> PatchedEosMethods = new HashSet<MethodBase>();
+
+        private static void InstallEosDiagnosticHooks(Harmony harmony)
+        {
+            try
+            {
+                var eosType = AccessTools.TypeByName("EOSManager");
+                if (eosType == null)
+                {
+                    AuthLog("WARN", "EOSManager ainda não está disponível para diagnóstico.");
+                    return;
+                }
+
+                var names = new[]
+                {
+                    "OnGoogleAuthenticated",
+                    "LoginWithCorrectPlatformImpl",
+                    "BeginLoginFlowWithDeviceID",
+                    "EndFinalPartsOfLoginFlowFullAccount",
+                    "EndFinalPartsOfLoginFlowTempAccount",
+                    "BeginMergeGuestAccountFlow",
+                    "OnAuthExpirationCallback"
+                };
+
+                foreach (var name in names)
+                {
+                    var targets = eosType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
+                                                     BindingFlags.Instance | BindingFlags.Static)
+                        .Where(method => method.Name == name && !method.IsAbstract &&
+                                         !method.ContainsGenericParameters)
+                        .ToArray();
+                    if (targets.Length == 0)
+                    {
+                        AuthLog("WARN", "EOSManager." + name + " não encontrado nesta versão do jogo.");
+                        continue;
+                    }
+
+                    foreach (var target in targets)
+                    {
+                        lock (GoogleHookLock)
+                        {
+                            if (PatchedEosMethods.Contains(target)) continue;
+                            var prefix = typeof(Plugin).GetMethod(nameof(LogEosFlowPrefix),
+                                BindingFlags.NonPublic | BindingFlags.Static);
+                            if (prefix == null) continue;
+                            harmony.Patch(target, prefix: new HarmonyMethod(prefix));
+                            PatchedEosMethods.Add(target);
+                        }
+                    }
+                    AuthLog("INFO", "Diagnóstico EOS instalado: EOSManager." + name +
+                        " (" + targets.Length + " método(s)); somente leitura.");
+                }
+            }
+            catch (Exception error)
+            {
+                AuthLog("ERROR", "Falha ao instalar diagnóstico EOS: " + error.GetType().Name);
+            }
+        }
+
+        private static void LogEosFlowPrefix(MethodBase __originalMethod, object[] __args)
+        {
+            var name = __originalMethod?.Name ?? "método desconhecido";
+            if (name == "OnGoogleAuthenticated" && __args != null && __args.Length > 0)
+                AuthLog("INFO", "EOSManager.OnGoogleAuthenticated recebeu SignInStatus=" +
+                    (__args[0]?.ToString() ?? "null") + ".");
+            else
+                AuthLog("INFO", "Fluxo EOS: EOSManager." + name + " foi chamado.");
+        }
+
         // Mirrors CriCri Mods: observe the game's own EOS result instead of patching
         // EOS internals or manufacturing a successful login state.
         private sealed class EosLoginLogListener : ILogListener
@@ -491,7 +563,18 @@ namespace EoUserMods.Account
 
                 var result = message.Substring(index + marker.Length).Trim();
                 _waitingForEosResponse = false;
-                AuthLog("INFO", "Resposta real da Epic no Connect platform Login Callback: " + result);
+                if (result.StartsWith("Success", StringComparison.Ordinal) ||
+                    result.StartsWith("InvalidUser", StringComparison.Ordinal))
+                    AuthLog("INFO", "Epic aceitou a autenticação da plataforma: " + result);
+                else if (result.StartsWith("NoConnection", StringComparison.Ordinal) ||
+                         result.StartsWith("TimedOut", StringComparison.Ordinal) ||
+                         result.StartsWith("NetworkDisconnected", StringComparison.Ordinal) ||
+                         result.StartsWith("ServiceFailure", StringComparison.Ordinal) ||
+                         result.StartsWith("TooManyRequests", StringComparison.Ordinal) ||
+                         result.StartsWith("Canceled", StringComparison.Ordinal))
+                    AuthLog("WARN", "Epic não concluiu o login por possível falha de rede: " + result);
+                else
+                    AuthLog("ERROR", "Epic recusou ou não reconheceu a credencial: " + result);
             }
 
             public void Dispose() { }
