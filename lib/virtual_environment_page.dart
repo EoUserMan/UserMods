@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
@@ -18,10 +18,12 @@ class VirtualEnvironmentPage extends StatefulWidget {
 }
 
 class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
-  static const _gameChannel = MethodChannel('com.eouser.usermods/amongus');
+  static const MethodChannel _gameChannel =
+      MethodChannel('com.eouser.usermods/amongus');
+
   bool _starting = false;
   bool? _installed;
-  String _status = 'Pronto para verificar e iniciar o Among Us.';
+  String _status = 'Verificando Among Us...';
   String? _error;
 
   @override
@@ -31,6 +33,71 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    _inspectGame();
+  }
+
+  Future<void> _inspectGame() async {
+    try {
+      final result = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
+      if (!mounted) return;
+      setState(() {
+        _installed = result?['installed'] == true;
+        _status = _installed == true
+            ? 'Among Us encontrado. Pronto para iniciar pelo FusionCore.'
+            : 'Among Us não está instalado neste dispositivo.';
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message ?? error.code;
+        _status = 'Falha ao verificar o jogo.';
+      });
+    }
+  }
+
+  Future<void> _startVirtualGame() async {
+    if (_starting) return;
+    setState(() {
+      _starting = true;
+      _error = null;
+      _status = 'Verificando o Bootstrap do FusionCore...';
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawImported = prefs.getString('usermods_imported_dlls');
+      final importedDlls = <String>[];
+      if (rawImported != null) {
+        try {
+          final decoded = jsonDecode(rawImported);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is Map) {
+                final path = item['path']?.toString() ?? '';
+                if (path.isNotEmpty) importedDlls.add(path);
+              }
+            }
+          }
+        } catch (_) {
+          throw const FormatException('A lista de DLLs importadas está corrompida. Abra Meus Mods e importe os arquivos novamente.');
+        }
+      }
+      await _gameChannel.invokeMethod<bool>('launchBootstrap', {
+        'selectedMods': widget.selectedMods,
+        'importedDlls': importedDlls,
+      });
+      if (!mounted) return;
+      setState(() => _status = 'Bootstrap iniciado. O FusionCore está preparando os plugins selecionados.');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message ?? error.code;
+        _status = error.code == 'FUSIONCORE_NOT_INTEGRATED'
+            ? 'FusionCore ainda não está integrado ao APK.'
+            : 'Falha ao iniciar o ambiente virtual.';
+      });
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
   }
 
   @override
@@ -42,76 +109,6 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
     super.dispose();
   }
 
-  Future<void> _startGame() async {
-    if (_starting) return;
-
-    if (!Platform.isAndroid) {
-      setState(() {
-        _error = 'O teste de inicialização está disponível somente no Android.';
-        _status = 'Plataforma não compatível.';
-      });
-      return;
-    }
-
-    setState(() {
-      _starting = true;
-      _error = null;
-      _installed = null;
-      _status = 'Verificando se o Among Us está instalado...';
-    });
-
-    try {
-      final info = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
-      final installed = info?['installed'] == true;
-      if (!mounted) return;
-
-      setState(() => _installed = installed);
-
-      if (!installed) {
-        setState(() {
-          _status = 'Among Us não encontrado neste aparelho.';
-          _error = 'Instale o Among Us pela loja oficial e tente novamente.';
-        });
-        return;
-      }
-
-      final version = info?['versionName']?.toString();
-      setState(() {
-        _status = version == null || version.isEmpty
-            ? 'Among Us encontrado. Solicitando abertura...'
-            : 'Among Us $version encontrado. Solicitando abertura...';
-      });
-
-      final launched = await _gameChannel.invokeMethod<bool>('launch');
-      if (!mounted) return;
-
-      if (launched == true) {
-        setState(() {
-          _status = 'Comando de abertura enviado ao Android.';
-          _error = null;
-        });
-      } else {
-        setState(() {
-          _status = 'O Android não encontrou uma tela inicial para o Among Us.';
-          _error = 'Não foi possível abrir o jogo. Verifique se a instalação está completa.';
-        });
-      }
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _status = 'O Android retornou uma falha ao iniciar o jogo.';
-        _error = '${e.code}: ${e.message ?? 'Sem detalhes adicionais.'}';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _status = 'Não foi possível concluir o teste de inicialização.';
-        _error = e.toString();
-      });
-    } finally {
-      if (mounted) setState(() => _starting = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +177,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ),
                     const Spacer(),
                     const Text(
-                      'TESTE DE ABERTURA DO JOGO ORIGINAL',
+                      'INICIALIZAÇÃO PELO FUSIONCORE',
                       style: TextStyle(
                         color: Colors.white38,
                         fontSize: 8,
@@ -262,13 +259,9 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ],
                     const SizedBox(height: 18),
                     FilledButton.icon(
-                      onPressed: _starting ? null : _startGame,
-                      icon: Icon(_starting
-                          ? Icons.hourglass_top
-                          : Icons.play_arrow_rounded),
-                      label: Text(_starting
-                          ? 'Verificando...'
-                          : 'Testar abertura do Among Us'),
+                      onPressed: _starting || _installed == false ? null : _startVirtualGame,
+                      icon: const Icon(Icons.rocket_launch_rounded),
+                      label: Text(_starting ? 'Iniciando...' : 'Iniciar ambiente virtual'),
                       style: FilledButton.styleFrom(
                         backgroundColor: white,
                         foregroundColor: Colors.black,
@@ -277,7 +270,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Este teste abre o jogo original. Os mods ainda não são carregados nesta etapa.',
+                      'O UserMods envia o perfil e as DLLs importadas ao Bootstrap. Só DLLs .NET/Mono compatíveis com BepInEx Android serão instaladas; arquivos Windows ou incompatíveis serão recusados.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white38, fontSize: 9),
                     ),

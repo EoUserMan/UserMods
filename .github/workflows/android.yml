@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/openai-app-integration]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Cache Gradle and Dart dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.pub-cache
+          key: ${{ runner.os }}-android-deps-v2-${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
+
+      - name: Cache FusionCore release archive
+        uses: actions/cache@v4
+        with:
+          path: |
+            tool/fusioncore/.cache/FusionCore-main.zip
+            tool/fusioncore/.cache/extracted
+          key: ${{ runner.os }}-fusioncore-arm64-v1-${{ hashFiles('.github/workflows/android.yml', 'tool/fusioncore/integrate-release.sh') }}
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -25,65 +42,124 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
-      - name: Add Android internet permission
+      - name: Enable Gradle build optimizations
         shell: bash
         run: |
+          set -euo pipefail
+          props="android/gradle.properties"
+          touch "$props"
+          for setting in "org.gradle.caching=true" "org.gradle.parallel=true" "org.gradle.configureondemand=true" "kotlin.incremental=true"; do
+            grep -qxF "$setting" "$props" || echo "$setting" >> "$props"
+          done
+
+      - name: Install FusionCore Android build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK root was not provided by the runner."
+            exit 1
+          fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager was not found at $SDKMANAGER."
+            exit 1
+          fi
+          NDK="$SDK_ROOT/ndk/27.2.12479018"
+          CMAKE="$SDK_ROOT/cmake/3.22.1"
+          if [[ ! -d "$NDK" || ! -d "$CMAKE" ]]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          test -f "$NDK/build/cmake/android.toolchain.cmake"
+          test -x "$CMAKE/bin/cmake"
+
+      - name: Integrate FusionCore release dependencies
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          chmod +x tool/fusioncore/integrate-release.sh
+          tool/fusioncore/integrate-release.sh
+
+      - name: Set up .NET SDK for the account plugin
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build EriMods-style account plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x tool/fusioncore/build-account-plugin.sh
+          tool/fusioncore/build-account-plugin.sh
+
+      - name: Add Android internet permission and PostHog metadata
+        shell: bash
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: https://us.i.posthog.com
+        run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
-          if 'android.permission.INTERNET' not in s:
-              s = s.replace('<manifest', '<manifest', 1)
-              pos = s.find('>') + 1
-              s = s[:pos] + '\n' + permission + s[pos:]
+          if "android.permission.INTERNET" not in s:
+              pos = s.find(">") + 1
+              s = s[:pos] + "\n" + permission + s[pos:]
+          token = os.environ.get("POSTHOG_API_KEY", "").strip()
+          host = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com").strip()
+          if token:
+              metadata = (
+                  f'        <meta-data android:name="com.posthog.posthog.PROJECT_TOKEN" android:value="{token}" />\n'
+                  f'        <meta-data android:name="com.posthog.posthog.POSTHOG_HOST" android:value="{host}" />\n'
+                  '        <meta-data android:name="com.posthog.posthog.CAPTURE_APPLICATION_LIFECYCLE_EVENTS" android:value="true" />\n'
+              )
+              if "com.posthog.posthog.PROJECT_TOKEN" not in s:
+                  s = s.replace("</application>", metadata + "    </application>", 1)
+              print("PostHog Android native exception capture configured.")
+          else:
+              print("POSTHOG_API_KEY is not configured; PostHog stays disabled in this release build.")
           p.write_text(s)
           PY
-
-      - name: Apply UserMods launcher icon
+      - name: Apply original UserMods launcher icon
         shell: bash
         run: |
           set -euo pipefail
-          res="android/app/src/main/res"
-          mkdir -p "$res/drawable" "$res/mipmap-anydpi-v26"
-          cat > "$res/drawable/ic_launcher_foreground.xml" <<'XML'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#DCEFF0" android:pathData="M8,67 C12,59 20,51 25,45 C27,29 37,17 54,16 C73,15 84,27 87,46 C94,53 101,60 104,67 C106,73 99,78 90,80 C69,85 37,85 17,80 C9,78 4,73 8,67 Z"/>
-              <path android:fillColor="#203B66" android:pathData="M16,67 C22,59 27,53 31,47 C33,32 41,23 55,23 C70,23 78,32 80,48 C85,55 91,61 96,68 C82,76 30,78 16,67 Z"/>
-              <path android:fillColor="#102447" android:pathData="M32,43 C34,31 43,25 55,25 C67,25 75,32 78,44 C67,47 45,47 32,43 Z"/>
-              <path android:fillColor="#315783" android:pathData="M18,65 C37,72 74,72 94,65 L98,70 C77,80 32,80 13,71 Z"/>
-              <path android:fillColor="#142D50" android:pathData="M17,70 C34,77 75,77 96,70 L91,76 C70,82 37,82 18,76 Z"/>
-              <path android:fillColor="#315783" android:pathData="M28,62 L42,64 L39,73 L25,71 Z M48,64 L62,65 L59,76 L45,76 Z M69,64 L83,62 L88,72 L73,76 Z"/>
-              <path android:fillColor="#6B91BA" android:pathData="M37,53 C39,51 42,51 44,54 C45,57 42,60 39,59 C36,58 35,55 37,53 Z M48,54 C50,52 53,52 55,55 C56,58 53,61 50,60 C47,59 46,56 48,54 Z"/>
-          </vector>
-          XML
-          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p "$res/mipmap-$density"
-            rm -f "$res/mipmap-$density/ic_launcher.png" "$res/mipmap-$density/ic_launcher_round.png"
-            cat > "$res/mipmap-$density/ic_launcher.xml" <<'XML'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="48dp" android:height="48dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#DCEFF0" android:pathData="M8,67 C12,59 20,51 25,45 C27,29 37,17 54,16 C73,15 84,27 87,46 C94,53 101,60 104,67 C106,73 99,78 90,80 C69,85 37,85 17,80 C9,78 4,73 8,67 Z"/>
-              <path android:fillColor="#203B66" android:pathData="M16,67 C22,59 27,53 31,47 C33,32 41,23 55,23 C70,23 78,32 80,48 C85,55 91,61 96,68 C82,76 30,78 16,67 Z"/>
-              <path android:fillColor="#102447" android:pathData="M32,43 C34,31 43,25 55,25 C67,25 75,32 78,44 C67,47 45,47 32,43 Z"/>
-              <path android:fillColor="#315783" android:pathData="M18,65 C37,72 74,72 94,65 L98,70 C77,80 32,80 13,71 Z"/>
-              <path android:fillColor="#142D50" android:pathData="M17,70 C34,77 75,77 96,70 L91,76 C70,82 37,82 18,76 Z"/>
-              <path android:fillColor="#315783" android:pathData="M28,62 L42,64 L39,73 L25,71 Z M48,64 L62,65 L59,76 L45,76 Z M69,64 L83,62 L88,72 L73,76 Z"/>
-              <path android:fillColor="#6B91BA" android:pathData="M37,53 C39,51 42,51 44,54 C45,57 42,60 39,59 C36,58 35,55 37,53 Z M48,54 C50,52 53,52 55,55 C56,58 53,61 50,60 C47,59 46,56 48,54 Z"/>
-          </vector>
-          XML
-            cp "$res/mipmap-$density/ic_launcher.xml" "$res/mipmap-$density/ic_launcher_round.xml"
-          done
-          cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+
+          source = Image.open("assets/usermods_icon.png").convert("RGBA")
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          root = Path("android/app/src/main/res")
+          for density, size in sizes.items():
+              folder = root / f"mipmap-{density}"
+              folder.mkdir(parents=True, exist_ok=True)
+              icon = source.resize((size, size), Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png", "ic_launcher_round.png"):
+                  icon.save(folder / name, format="PNG", optimize=True)
+          drawable = root / "drawable-nodpi"
+          drawable.mkdir(parents=True, exist_ok=True)
+          source.resize((432, 432), Image.Resampling.LANCZOS).save(
+              drawable / "ic_launcher_foreground.png", format="PNG", optimize=True
+          )
+          PY
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@android:color/black"/>
               <foreground android:drawable="@drawable/ic_launcher_foreground"/>
           </adaptive-icon>
           XML
-          cp "$res/mipmap-anydpi-v26/ic_launcher.xml" "$res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
       - name: Configure Among Us Android bridge
         shell: bash
@@ -153,7 +229,13 @@ jobs:
         run: flutter test
 
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: https://us.i.posthog.com
+        run: |
+          flutter build apk --release \
+            --dart-define=POSTHOG_API_KEY="$POSTHOG_API_KEY" \
+            --dart-define=POSTHOG_HOST="$POSTHOG_HOST"
 
       - name: Name versioned APK
         shell: bash

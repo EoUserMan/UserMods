@@ -57,7 +57,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
 
   Future<void> launchAmongUs() async {
     try {
-      final launched = await _gameChannel.invokeMethod<bool>('launch') ?? false;
+      final launched = await _gameChannel.invokeMethod<bool>('launchBootstrap') ?? false;
       if (!mounted) return;
       setState(() => gameStatus = launched
           ? 'Solicitação de abertura enviada ao Android.'

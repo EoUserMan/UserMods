@@ -8,6 +8,6 @@ void main() {
     expect(find.text('Perfis'), findsOneWidget);
     expect(find.text('Mods'), findsOneWidget);
     expect(find.text('Optimizar'), findsOneWidget);
-    expect(find.text('Início'), findsOneWidget);
+    expect(find.text('Logs'), findsOneWidget);
   });
 }

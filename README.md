@@ -17,6 +17,15 @@ UserMods is EoUser's mod library and companion app. Development starts with Andr
 - Optimization controls in this starter are app-level preferences only. They do not claim to clean other apps' memory, change Android system settings, or guarantee higher game FPS.
 - Actual mod installation and runtime support must be implemented separately for each game, Android version, and mod format.
 
+## Android mod loading status
+
+- The FusionCore Bootstrap receives the active profile's built-in mod selections and the imported DLL file paths from UserMods.
+- Imported files are copied into the game's `BepInEx/plugins` directory during Bootstrap preparation. Only files inside UserMods' private imported-mods folder are accepted; filenames and file sizes are checked, and non-managed/Windows-native DLLs are rejected.
+- Imported DLLs are registered with FusionCore's integrity allow-list so the runtime does not treat those explicitly imported plugins as unexpected files.
+- The loader checks that an imported DLL is a managed PE/.NET assembly. This is only a format check: it does **not** prove that a plugin is compatible with Android, BepInEx, IL2CPP, or the installed Among Us version.
+- OnePlayer and Color appear as selectable profile options, but this repository currently does not contain their Android-compatible plugin DLLs. The Bootstrap logs these selections as unavailable instead of pretending they loaded. Their actual binaries and version compatibility must be supplied and validated before those two built-in mods can run.
+- Runtime diagnostics use the existing Android Logcat and FusionCore/BepInEx log collection. Look for the `UserModsMods` tag and `USERMODS_PLUGIN_INSTALLED` entries.
+
 ## Build
 
 The GitHub Actions workflow **Build Android APK** generates the Android platform project, analyzes the Flutter code, builds a release APK, and uploads it as an artifact.

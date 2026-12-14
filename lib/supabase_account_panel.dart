@@ -11,8 +11,11 @@ class SupabaseAccountPanel extends StatefulWidget {
 class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _ownerId = TextEditingController();
+  final _ownerMasterPassword = TextEditingController();
   bool _busy = false;
   bool _showSignUp = false;
+  bool _showOwnerPassword = false;
   String? _message;
   List<Map<String, dynamic>> _requests = [];
   bool _loadingRequests = false;
@@ -37,6 +40,8 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _ownerId.dispose();
+    _ownerMasterPassword.dispose();
     super.dispose();
   }
 
@@ -50,10 +55,10 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
     setState(() { _busy = true; _message = null; });
     try {
       if (_showSignUp) {
-        final result = await _client.auth.signUp(email: email, password: password);
+        final result = await _client.auth.signUp(email: email, password: password, emailRedirectTo: 'usermods://login-callback/');
         if (!mounted) return;
         setState(() => _message = result.session == null
-            ? 'Conta criada. Confira seu e-mail para confirmar o cadastro e depois entre.'
+            ? 'Cadastro recebido! Abra o e-mail de confirmação e toque no link apenas uma vez. Depois volte ao UserMods e faça login.'
             : 'Conta criada e login realizado.');
       } else {
         await _client.auth.signInWithPassword(email: email, password: password);
@@ -64,6 +69,40 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
       if (mounted) setState(() => _message = error.message);
     } catch (error) {
       if (mounted) setState(() => _message = 'Falha na autenticação: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _activateOwner() async {
+    if (_user == null) {
+      setState(() => _message = 'Entre primeiro na sua conta UserMods; depois valide o ID de proprietário.');
+      return;
+    }
+    if (_ownerId.text.trim().isEmpty || _ownerMasterPassword.text.isEmpty) {
+      setState(() => _message = 'Informe o ID de proprietário e a senha mestra.');
+      return;
+    }
+    setState(() { _busy = true; _message = null; });
+    try {
+      await _client.functions.invoke('claim-owner', body: {
+        'owner_id': _ownerId.text.trim(),
+        'master_password': _ownerMasterPassword.text,
+      });
+      await _client.auth.refreshSession();
+      if (!mounted) return;
+      setState(() {
+        _message = _isOwner
+            ? 'Propriedade confirmada. EoUser Host+ foi liberado nesta conta.'
+            : 'Validação concluída. Atualize a sessão para carregar as permissões.';
+        _ownerMasterPassword.clear();
+      });
+      if (_isOwner) await _loadRequests();
+    } on FunctionException catch (error) {
+      if (!mounted) return;
+      setState(() => _message = 'Não foi possível validar o proprietário: ${error.details ?? error.reasonPhrase ?? error.toString()}');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'Falha na validação: $error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -107,36 +146,113 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
     }
   }
 
+  InputDecoration _decoration(String label, IconData icon) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, size: 19),
+    filled: true,
+    fillColor: const Color(0xFF0B0B0B),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white24)),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white24)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white, width: 1.4)),
+  );
+
+  Widget _ownerVerification() {
+    if (_isOwner) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: const Color(0xFF101A12), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.green.withValues(alpha: .35))),
+        child: const Row(children: [
+          Icon(Icons.verified_user_rounded, color: Colors.greenAccent),
+          SizedBox(width: 10),
+          Expanded(child: Text('Proprietário confirmado • EoUser Host+ ativo', style: TextStyle(fontWeight: FontWeight.w800))),
+        ]),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17130B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.amber.withValues(alpha: .30)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Icons.admin_panel_settings_outlined, color: Colors.amber, size: 21),
+          SizedBox(width: 9),
+          Expanded(child: Text('Verificação do proprietário', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
+        ]),
+        const SizedBox(height: 6),
+        const Text('Entre na conta UserMods e informe as credenciais privadas do proprietário. A confirmação é feita no servidor e vinculada permanentemente à primeira conta validada.', style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4)),
+        const SizedBox(height: 12),
+        TextField(controller: _ownerId, autocorrect: false, decoration: _decoration('Código de proprietário', Icons.fingerprint_rounded).copyWith(hintText: 'Código configurado pelo servidor')),
+        const SizedBox(height: 9),
+        TextField(
+          controller: _ownerMasterPassword,
+          obscureText: !_showOwnerPassword,
+          decoration: _decoration('Senha mestra', Icons.key_rounded).copyWith(
+            suffixIcon: IconButton(
+              onPressed: () => setState(() => _showOwnerPassword = !_showOwnerPassword),
+              icon: Icon(_showOwnerPassword ? Icons.visibility_off : Icons.visibility),
+            ),
+          ),
+        ),
+        const SizedBox(height: 11),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _busy ? null : _activateOwner,
+          icon: const Icon(Icons.verified_user_outlined),
+          label: Text(_busy ? 'Validando...' : 'Confirmar que sou o proprietário'),
+          style: FilledButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+        )),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _user;
-    return Container(
+    return DefaultTextStyle.merge(
+      style: const TextStyle(
+        color: Colors.white,
+        decoration: TextDecoration.none,
+        decorationColor: Colors.transparent,
+      ),
+      child: IconTheme.merge(
+        data: const IconThemeData(color: Colors.white70),
+        child: Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: .12)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('CONTA USERMODS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-        const SizedBox(height: 8),
+        Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.person_outline_rounded)),
+          const SizedBox(width: 10),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CONTA USERMODS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8, fontSize: 14)),
+            Text('Login, cadastro e permissões', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          ])),
+          if (user != null) const Chip(label: Text('Conectada'), visualDensity: VisualDensity.compact),
+        ]),
+        const SizedBox(height: 14),
         if (user == null) ...[
-          const Text('Entre ou crie uma conta para enviar solicitações CC.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          const Text('Entre ou crie sua conta para enviar solicitações CC.', style: TextStyle(color: Colors.white60, fontSize: 12)),
           const SizedBox(height: 12),
-          TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
-            decoration: const InputDecoration(labelText: 'E-mail', border: OutlineInputBorder())),
-          const SizedBox(height: 9),
-          TextField(controller: _password, obscureText: true,
-            decoration: const InputDecoration(labelText: 'Senha (mínimo 8 caracteres)', border: OutlineInputBorder())),
+          TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: _decoration('E-mail', Icons.mail_outline)),
           const SizedBox(height: 10),
+          TextField(controller: _password, obscureText: true, decoration: _decoration('Senha (mínimo 8 caracteres)', Icons.lock_outline)),
+          const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: FilledButton(
             onPressed: _busy ? null : _authenticate,
-            child: Text(_busy ? 'Aguarde...' : (_showSignUp ? 'Criar conta' : 'Entrar')),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF80D5E2), foregroundColor: const Color(0xFF06252A), padding: const EdgeInsets.symmetric(vertical: 14)),
+            child: Text(_busy ? 'Aguarde...' : (_showSignUp ? 'Criar minha conta' : 'Entrar')),
           )),
-          Align(alignment: Alignment.center, child: TextButton(
+          Center(child: TextButton(
             onPressed: _busy ? null : () => setState(() { _showSignUp = !_showSignUp; _message = null; }),
-            child: Text(_showSignUp ? 'Já tenho conta — entrar' : 'Não tenho conta — cadastrar'),
+            child: Text(_showSignUp ? 'Já tenho conta — entrar' : 'Ainda não tenho conta — cadastrar'),
           )),
         ] else ...[
           Row(children: [
@@ -145,8 +261,10 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
             Expanded(child: Text(user.email ?? 'Conta conectada', style: const TextStyle(fontWeight: FontWeight.w700))),
             TextButton(onPressed: _busy ? null : _signOut, child: const Text('Sair')),
           ]),
+          const SizedBox(height: 10),
+          _ownerVerification(),
           if (_isOwner) ...[
-            const Divider(color: Colors.white24),
+            const Divider(height: 24, color: Colors.white24),
             Row(children: [
               const Expanded(child: Text('EoUser Host+ • Solicitações CC', style: TextStyle(fontWeight: FontWeight.w800))),
               IconButton(onPressed: _loadingRequests ? null : _loadRequests, icon: const Icon(Icons.refresh)),
@@ -162,8 +280,7 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(request['channel_name']?.toString() ?? 'Canal', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('Friend ID: ${request['friend_id']} • ${request['subscribers']} inscritos',
-                      style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text('Friend ID: ${request['friend_id']} • ${request['subscribers']} inscritos', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     Text(request['channel_url']?.toString() ?? '', style: const TextStyle(color: Colors.white70, fontSize: 11)),
                     Text(request['reason']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
                     const SizedBox(height: 6),
@@ -177,14 +294,15 @@ class _SupabaseAccountPanelState extends State<SupabaseAccountPanel> {
                 ),
               );
             }),
-          ] else
-            const Text('Conta conectada. O painel Host+ só aparece para contas autorizadas pelo servidor.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ],
         ],
         if (_message != null) ...[
-          const SizedBox(height: 8),
-          Text(_message!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 10),
+          Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(11)), child: Text(_message!, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.4))),
         ],
       ]),
+        ),
+      ),
     );
   }
 }
