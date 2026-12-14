@@ -20,7 +20,7 @@ class _RankingPageState extends State<RankingPage> {
 
   Future<List<Map<String, dynamic>>> _loadRanking() async {
     final query = _client.from('ranking_leaderboard').select(
-      'user_id,display_name,matches_played,playtime_seconds,wrong_votes,teammate_votes,bad_vote_score,updated_at',
+      'user_id,display_name,avatar_url,matches_played,playtime_seconds,wrong_votes,teammate_votes,bad_vote_score,updated_at',
     );
     final rows = _category == 0
         ? await query.order('matches_played', ascending: false).order('updated_at').limit(50)
@@ -151,11 +151,9 @@ class _RankingPageState extends State<RankingPage> {
                           fontSize: 15, fontWeight: FontWeight.w900,
                           color: index < 3 ? Colors.white : Colors.white54,
                         ))),
-                        CircleAvatar(
-                          radius: 19,
-                          backgroundColor: const Color(0xFF303030),
-                          child: Text(displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                              style: const TextStyle(fontWeight: FontWeight.w800)),
+                        _PlayerAvatar(
+                          name: displayName,
+                          imageUrl: row['avatar_url']?.toString(),
                         ),
                         const SizedBox(width: 11),
                         Expanded(child: Column(
@@ -206,5 +204,38 @@ class _EmptyRanking extends StatelessWidget {
       Text(message, textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.45)),
     ]),
+  );
+}
+
+class _PlayerAvatar extends StatelessWidget {
+  final String name;
+  final String? imageUrl;
+  const _PlayerAvatar({required this.name, this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = Uri.tryParse(imageUrl ?? '');
+    final valid = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    if (valid) {
+      return ClipOval(
+        child: SizedBox(
+          width: 38,
+          height: 38,
+          child: Image.network(
+            uri.toString(),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _fallback(),
+          ),
+        ),
+      );
+    }
+    return _fallback();
+  }
+
+  Widget _fallback() => CircleAvatar(
+    radius: 19,
+    backgroundColor: const Color(0xFF303030),
+    child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+        style: const TextStyle(fontWeight: FontWeight.w800)),
   );
 }
