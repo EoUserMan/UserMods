@@ -48,7 +48,6 @@ namespace EoUserMods.Account
                     AuthLog("INFO", "Biblioteca Google Play Games carregada: " + assemblyName +
                         "; repetindo instalação das interceptações.");
                     InstallGoogleTokenHooks(harmony);
-                    InstallGoogleAuthenticateHook(harmony);
                 }
             };
             AppDomain.CurrentDomain.AssemblyLoad += _googleAssemblyLoadHandler;
@@ -73,7 +72,6 @@ namespace EoUserMods.Account
             // then return the actual token from GetIdToken. EOS still validates the
             // credential server-side; we never force EOS LoginStatus or account state.
             InstallGoogleTokenHooks(harmony);
-            InstallGoogleAuthenticateHook(harmony);
         }
 
         private static void InstallGoogleTokenHooks(Harmony harmony)
@@ -81,113 +79,6 @@ namespace EoUserMods.Account
             InstallGoogleTokenHook(harmony, "GooglePlayGames.PlayGamesPlatform");
             InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidClient");
             InstallGoogleTokenHook(harmony, "GooglePlayGames.Android.AndroidTokenClient");
-        }
-
-        private static void InstallGoogleAuthenticateHook(Harmony harmony)
-        {
-            try
-            {
-                var owner = AccessTools.TypeByName("GooglePlayGames.Android.AndroidClient");
-                if (owner == null)
-                {
-                    AuthLog("WARN", "AndroidClient ainda não carregado; Authenticate será procurado novamente após AssemblyLoad.");
-                    return;
-                }
-
-                var prefix = typeof(Plugin).GetMethod(nameof(CompleteAuthenticateWithOfficialToken),
-                    BindingFlags.NonPublic | BindingFlags.Static);
-                if (prefix == null)
-                {
-                    AuthLog("ERROR", "Prefix de Authenticate não encontrado por reflection.");
-                    return;
-                }
-
-                var targets = owner.GetMethods(BindingFlags.Public | BindingFlags.NonPublic |
-                                               BindingFlags.Instance | BindingFlags.Static)
-                    .Where(method => method.Name == "Authenticate" &&
-                                     method.GetParameters().Length >= 2 &&
-                                     method.GetParameters()[0].ParameterType == typeof(bool) &&
-                                     method.GetParameters().Any(parameter =>
-                                     {
-                                         var invoke = parameter.ParameterType.GetMethod("Invoke",
-                                             BindingFlags.Public | BindingFlags.Instance);
-                                         var callbackParameters = invoke?.GetParameters();
-                                         return callbackParameters != null &&
-                                                callbackParameters.Length == 1 &&
-                                                callbackParameters[0].ParameterType.IsEnum &&
-                                                callbackParameters[0].ParameterType.Name == "SignInStatus";
-                                     }))
-                    .ToArray();
-
-                if (targets.Length == 0)
-                {
-                    AuthLog("WARN", "AndroidClient.Authenticate(bool, callback SignInStatus) não encontrado; autenticação nativa preservada.");
-                    return;
-                }
-
-                foreach (var target in targets)
-                {
-                    if (Harmony.GetPatchInfo(target)?.Prefixes?.Any(patch =>
-                            patch.owner == PluginId && patch.PatchMethod?.Name == nameof(CompleteAuthenticateWithOfficialToken)) == true)
-                        continue;
-
-                    harmony.Patch(target, prefix: new HarmonyMethod(prefix));
-                    AuthLog("INFO", "Ponte de autenticação instalada: AndroidClient.Authenticate com callback SignInStatus.");
-                }
-            }
-            catch (Exception error)
-            {
-                AuthLog("ERROR", "Falha ao instalar ponte Authenticate: " + error.GetType().Name);
-            }
-        }
-
-        private static bool CompleteAuthenticateWithOfficialToken(object[] __args)
-        {
-            var state = ReadToken(out _, out var expiry);
-            if (state != TokenState.Valid)
-            {
-                ReportProblem(state);
-                AuthLog("WARN", "Authenticate nativo mantido: credencial oficial indisponível ou inválida (" + state + ").");
-                return true;
-            }
-
-            try
-            {
-                var callback = (__args ?? Array.Empty<object>())
-                    .FirstOrDefault(argument =>
-                    {
-                        if (argument == null) return false;
-                        var invoke = argument.GetType().GetMethod("Invoke",
-                            BindingFlags.Public | BindingFlags.Instance);
-                        var parameters = invoke?.GetParameters();
-                        return parameters != null && parameters.Length == 1 &&
-                               parameters[0].ParameterType.IsEnum &&
-                               parameters[0].ParameterType.Name == "SignInStatus";
-                    });
-
-                if (callback == null)
-                {
-                    AuthLog("ERROR", "Authenticate possui token válido, mas nenhum callback SignInStatus reconhecível; autenticação nativa preservada.");
-                    return true;
-                }
-
-                var callbackMethod = callback.GetType().GetMethod("Invoke",
-                    BindingFlags.Public | BindingFlags.Instance);
-                var statusType = callbackMethod!.GetParameters()[0].ParameterType;
-                var success = Enum.Parse(statusType, "Success", ignoreCase: true);
-                callbackMethod.Invoke(callback, new[] { success });
-
-                AuthLog("INFO", "Handshake Play Games concluído usando credencial oficial Innersloth validada localmente; EOS fará a validação final. Expira às " +
-                    DateTimeOffset.FromUnixTimeSeconds(expiry).ToLocalTime().ToString("HH:mm") + ".");
-                return false;
-            }
-            catch (Exception error)
-            {
-                AuthLog("ERROR", "Não foi possível concluir callback Authenticate: " +
-                    (error.InnerException?.GetType().Name ?? error.GetType().Name) +
-                    "; autenticação nativa preservada.");
-                return true;
-            }
         }
 
         private static void InstallGoogleTokenHook(Harmony harmony, string typeName)
