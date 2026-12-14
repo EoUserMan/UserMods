@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
@@ -61,9 +63,30 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
       _status = 'Verificando o Bootstrap do FusionCore...';
     });
     try {
-      await _gameChannel.invokeMethod<bool>('launchBootstrap');
+      final prefs = await SharedPreferences.getInstance();
+      final rawImported = prefs.getString('usermods_imported_dlls');
+      final importedDlls = <String>[];
+      if (rawImported != null) {
+        try {
+          final decoded = jsonDecode(rawImported);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is Map) {
+                final path = item['path']?.toString() ?? '';
+                if (path.isNotEmpty) importedDlls.add(path);
+              }
+            }
+          }
+        } catch (_) {
+          throw const FormatException('A lista de DLLs importadas está corrompida. Abra Meus Mods e importe os arquivos novamente.');
+        }
+      }
+      await _gameChannel.invokeMethod<bool>('launchBootstrap', {
+        'selectedMods': widget.selectedMods,
+        'importedDlls': importedDlls,
+      });
       if (!mounted) return;
-      setState(() => _status = 'Bootstrap iniciado.');
+      setState(() => _status = 'Bootstrap iniciado. O FusionCore está preparando os plugins selecionados.');
     } on PlatformException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -247,7 +270,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'O UserMods inicia exclusivamente pelo Bootstrap do FusionCore. Se o runtime não estiver no APK, a inicialização será bloqueada sem abrir o Among Us original.',
+                      'O UserMods envia o perfil e as DLLs importadas ao Bootstrap. Só DLLs .NET/Mono compatíveis com BepInEx Android serão instaladas; arquivos Windows ou incompatíveis serão recusados.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white38, fontSize: 9),
                     ),
