@@ -9,18 +9,19 @@ alter table public.ranking_stats
   add constraint ranking_stats_avatar_url_https
   check (avatar_url is null or avatar_url like 'https://%');
 
-create or replace view public.ranking_leaderboard
+drop view if exists public.ranking_leaderboard;
+create view public.ranking_leaderboard
 with (security_invoker = true) as
 select
   user_id,
   display_name,
-  avatar_url,
   matches_played,
   playtime_seconds,
   wrong_votes,
   teammate_votes,
   (wrong_votes + teammate_votes) as bad_vote_score,
-  updated_at
+  updated_at,
+  avatar_url
 from public.ranking_stats;
 
 grant select on public.ranking_leaderboard to anon, authenticated;
