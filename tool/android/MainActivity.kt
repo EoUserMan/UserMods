@@ -440,7 +440,8 @@ class MainActivity : FlutterActivity() {
                                 bepInExDir,
                                 File(filesDir, "eouserloader/logs"),
                                 File(filesDir, "virtual-environment/AmongUs/BepInEx"),
-                                File(filesDir, "virtual-environment/BepInEx")
+                                File(filesDir, "virtual-environment/BepInEx"),
+                                File(filesDir, "usermods-auth.log")
                             ).distinctBy { it.absolutePath }
                             val seenLogPaths = hashSetOf<String>()
                             val fileLogs = buildList {
