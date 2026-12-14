@@ -126,7 +126,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
             ),
             const SizedBox(height: 8),
-            const Text('A inicialização real com DLLs ainda depende da integração do runtime Android.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10)),
+            const Text('DLLs importadas compatíveis são enviadas ao BepInEx. OnePlayer e Color ainda precisam ter suas DLLs Android compatíveis incluídas no APK.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10)),
           ]),
         ),
       ),
