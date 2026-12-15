@@ -1,45 +1,32 @@
 # Configuração Supabase do UserMods
 
-O app já inicializa o cliente Supabase com a Project URL e a Publishable Key. A chave publicável não é um segredo; a proteção real depende das políticas RLS e das Edge Functions. Nunca coloque a service-role key no APK.
+O UserMods e o site EoUser-BR usam o mesmo projeto Supabase e as mesmas contas Auth. A chave publicável pode ficar no cliente; a segurança depende de RLS e Edge Functions. Nunca coloque a service-role key no APK, site, GitHub ou chat.
 
-## 1. Criar as tabelas e políticas
-1. Abra o projeto no Supabase Dashboard.
-2. Entre em SQL Editor -> New query.
-3. Copie e execute todo o conteúdo de `supabase/migrations/202612120001_user_mods.sql`.
+## CC compartilhado
 
-Isso cria `cc_requests`, habilita RLS e permite que usuários autenticados enviem solicitações e leiam apenas as próprias. Usuários comuns não recebem permissão para alterar status.
+- cc_requests continua sendo a fila única de solicitações enviada pelo UserMods ou pelo site EoUser-BR.
+- cc_memberships é a autorização oficial compartilhada: approved libera recursos CC; revoked remove o acesso.
+- Usuários autenticados só podem ler sua própria autorização. Somente a função administrativa pode alterar a autorização.
+- A aprovação pelo UserMods ou pelo site atualiza a mesma autorização.
+- O site usa o mesmo e-mail/senha cadastrados no UserMods.
 
-## 2. Configurar autenticação
-1. Abra Authentication -> Providers -> Email e deixe Email habilitado.
-2. Em Authentication -> URL Configuration, configure a URL do app/site se for usar links de confirmação ou recuperação.
-3. O app permite cadastro com e-mail e senha (mínimo de 8 caracteres) e login. Se a confirmação de e-mail estiver habilitada, o usuário precisa confirmar antes de entrar.
+## Banco de dados
 
-## 3. Autorizar o proprietário
-1. Cadastre primeiro a conta de proprietário pelo próprio app.
-2. No Dashboard, abra Authentication -> Users e copie o UUID dessa conta.
-3. Abra os detalhes do usuário e edite **App Metadata** (não User Metadata), definindo o JSON:
-   `{"role":"owner"}`
-4. Salve. Saia e entre novamente no app para atualizar o token.
+A migração supabase/migrations/202612140001_cc_memberships.sql cria a tabela de autorização e a função transacional review_cc_request. Ela já foi aplicada ao projeto Supabase hgfegckrukgzrlluoqnp.
 
-Não use User Metadata para isso: o usuário pode editar seus próprios metadados. O app só mostra Host+ quando o claim confiável `app_metadata.role` é `owner`.
+## Autenticação e proprietário
 
-## 4. Publicar a função de revisão
-A função está em `supabase/functions/review-cc-request/index.ts`.
-Com Supabase CLI instalado e autenticado:
-```sh
-supabase link --project-ref hgfegckrukgzrlluoqnp
-supabase secrets set SUPABASE_URL=https://hgfegckrukgzrlluoqnp.supabase.co SUPABASE_SERVICE_ROLE_KEY=SUA_SERVICE_ROLE_KEY
-supabase functions deploy review-cc-request
-```
-Pegue a service-role key em Project Settings -> API Keys somente para configurar o secret. Não a envie para o chat, não a adicione ao Git e não a coloque no aplicativo.
+1. O app e o site usam Supabase Auth (e-mail/senha).
+2. O proprietário deve ter app_metadata.role = "owner"; nunca use user_metadata para autorização.
+3. A Edge Function review-cc-request verifica o JWT com auth.getUser() e exige o papel owner antes de aprovar, rejeitar ou revogar.
+4. A service-role key permanece somente nos secrets do Supabase.
 
-## 5. Teste
-- Crie uma conta normal e confirme o e-mail se solicitado.
-- Envie uma solicitação CC; ela deve aparecer como pending.
-- A conta normal só deve ver suas próprias solicitações e não consegue aprovar/rejeitar.
-- Depois de atribuir App Metadata ao proprietário e fazer novo login, o painel Host+ deve listar solicitações e permitir aprovar/rejeitar pela Edge Function.
+## Testes
 
-## Limites desta etapa
-- O cadastro e a revisão CC usam o Supabase.
-- O selo/tag público, atribuição de cargos adicionais e auditoria administrativa ainda não estão implementados.
-- O login do Among Us/Starlight é independente do login UserMods e não é validado por este backend.
+- Cadastre ou entre com a mesma conta no UserMods e no site.
+- Envie uma solicitação por qualquer uma das interfaces; ela aparece na mesma fila.
+- Aprovar deve criar/atualizar cc_memberships.status = approved.
+- Revogar deve mudar para revoked.
+- A conta comum só pode ler sua própria solicitação e autorização.
+
+O status de CC é separado do login Among Us/Starlight. A conexão do servidor Impostor e a expulsão automática ainda precisam ser integradas ao processo de criação de sala.
