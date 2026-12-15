@@ -1065,7 +1065,7 @@ class CcMembershipCard extends StatefulWidget {
 }
 
 class _CcMembershipCardState extends State<CcMembershipCard> {
-  StreamSubscription<AuthState>? _authSubscription;
+  StreamSubscription<dynamic>? _authSubscription;
   bool _loading = true;
   String _status = 'none';
   String? _error;
