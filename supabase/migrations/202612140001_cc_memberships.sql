@@ -105,3 +105,5 @@ $$;
 
 revoke all on function public.review_cc_request(uuid, text, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.review_cc_request(uuid, text, uuid, uuid) to service_role;
+
+notify pgrst, 'reload schema';
