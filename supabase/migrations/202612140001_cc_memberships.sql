@@ -11,6 +11,8 @@ create table if not exists public.cc_memberships (
 
 create index if not exists cc_memberships_status_idx
   on public.cc_memberships (status, updated_at desc);
+create index if not exists cc_memberships_reviewed_by_idx
+  on public.cc_memberships (reviewed_by);
 
 alter table public.cc_memberships enable row level security;
 revoke all on public.cc_memberships from anon, authenticated;
@@ -21,8 +23,8 @@ drop policy if exists "Users read own CC membership" on public.cc_memberships;
 create policy "Users read own CC membership"
   on public.cc_memberships for select to authenticated
   using (
-    auth.uid() = user_id
-    or (auth.jwt() -> 'app_metadata' ->> 'role') = 'owner'
+    (select auth.uid()) = user_id
+    or (select auth.jwt() -> 'app_metadata' ->> 'role') = 'owner'
   );
 
 -- Invoker function; only the service_role can execute it.
