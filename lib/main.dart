@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'profiles_page.dart';
 import 'account_page.dart';
@@ -961,6 +962,8 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           const SizedBox(height: 14),
           const SupabaseAccountPanel(),
+          const SizedBox(height: 12),
+          const CcMembershipCard(),
           const SizedBox(height: 18),
           Container(
             width: double.infinity,
@@ -1051,6 +1054,128 @@ class _ProfilePageState extends State<ProfilePage> {
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .08))),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: violet)),
   );
+}
+
+
+class CcMembershipCard extends StatefulWidget {
+  const CcMembershipCard({super.key});
+
+  @override
+  State<CcMembershipCard> createState() => _CcMembershipCardState();
+}
+
+class _CcMembershipCardState extends State<CcMembershipCard> {
+  StreamSubscription<AuthState>? _authSubscription;
+  bool _loading = true;
+  String _status = 'none';
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStatus();
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      _loadStatus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadStatus() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) {
+        if (mounted) setState(() { _status = 'none'; _loading = false; });
+        return;
+      }
+
+      final memberships = await client
+          .from('cc_memberships')
+          .select('status')
+          .eq('user_id', user.id)
+          .limit(1);
+      if (memberships.isNotEmpty) {
+        _status = memberships.first['status']?.toString() ?? 'none';
+      } else {
+        final requests = await client
+            .from('cc_requests')
+            .select('status')
+            .eq('user_id', user.id)
+            .order('created_at', ascending: false)
+            .limit(1);
+        _status = requests.isEmpty
+            ? 'none'
+            : requests.first['status']?.toString() ?? 'none';
+      }
+      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      if (mounted) setState(() { _error = 'Não foi possível consultar o CC.'; _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = switch (_status) {
+      'approved' => 'CC aprovado',
+      'revoked' => 'CC revogado',
+      'pending' => 'Solicitação CC em análise',
+      'rejected' => 'Solicitação CC rejeitada',
+      _ => 'Nenhuma autorização CC',
+    };
+    final description = switch (_status) {
+      'approved' => 'Sua autorização é compartilhada com o site EoUser-BR.',
+      'revoked' => 'A equipe revogou sua autorização CC.',
+      'pending' => 'Sua solicitação está aguardando análise da equipe.',
+      'rejected' => 'Sua última solicitação não foi aprovada.',
+      _ => 'Entre na conta UserMods e envie uma solicitação para obter CC.',
+    };
+    final color = _status == 'approved'
+        ? Colors.greenAccent
+        : _status == 'revoked' || _status == 'rejected'
+            ? Colors.redAccent
+            : Colors.white70;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(children: [
+        Icon(
+          _status == 'approved' ? Icons.verified_rounded : Icons.badge_outlined,
+          color: color,
+          size: 25,
+        ),
+        const SizedBox(width: 11),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_loading ? 'Verificando CC...' : title,
+                style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 3),
+            Text(_error ?? description,
+                style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          ],
+        )),
+        IconButton(
+          tooltip: 'Atualizar status CC',
+          onPressed: _loading ? null : _loadStatus,
+          icon: _loading
+              ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.refresh_rounded, color: Colors.white70),
+        ),
+      ]),
+    );
+  }
 }
 
 class VerifiedMark extends StatelessWidget {
