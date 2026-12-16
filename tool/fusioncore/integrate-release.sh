@@ -250,7 +250,7 @@ import re, sys
 from pathlib import Path
 p = Path(sys.argv[1])
 s = p.read_text()
-pattern = re.compile(r'<activity\\b(?=[^>]*android:name="(?:\\.MainActivity|com\\.eouser\\.usermods\\.MainActivity)")[^>]*>.*?</activity>', re.S)
+pattern = re.compile(r'<activity\b(?=[^>]*android:name="(?:\.MainActivity|com\.eouser\.usermods\.MainActivity)")[^>]*>.*?</activity>', re.S)
 match = pattern.search(s)
 if not match:
     raise SystemExit("Could not find UserMods MainActivity in AndroidManifest.xml to add the share intent filter")
