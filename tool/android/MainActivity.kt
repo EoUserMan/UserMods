@@ -254,7 +254,7 @@ class MainActivity : FlutterActivity() {
         }
         val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return null
         val match = Regex("https://accounts\\.innersloth\\.com/\\S+")
-            .find(shared)?.value ?: return null
+            .find(shared)?.value?.trimEnd('.', ',', ';', ')', ']', '}') ?: return null
         return try {
             val uri = Uri.parse(match)
             require(uri.scheme == "https" && uri.host == "accounts.innersloth.com")
