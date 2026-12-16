@@ -65,23 +65,35 @@ cp "tool/fusioncore/mods/UserModsModsManager.java" "$MAIN/java/dev/allofus/fusio
 # Bridge UserMods' profile and imported-DLL selections into the same Bootstrap
 # preparation phase where CriCri installs its packaged plugins.
 python3 - "$MAIN/java/dev/allofus/fusioncore/BootstrapActivity.java" <<'PYUSERMODS'
+import re
 import sys
 from pathlib import Path
 p = Path(sys.argv[1])
 s = p.read_text()
-needle = "java.util.Set<String> oficiais = ModsManager.install(appContext, bepInExDir);"
-replacement = needle + """
-            java.util.Set<String> userModsPlugins = UserModsModsManager.install(
-                    appContext,
-                    bepInExDir,
-                    getIntent().getStringArrayListExtra("usermods_selected_mods"),
-                    getIntent().getStringArrayListExtra("usermods_imported_dlls"));
-            oficiais.addAll(userModsPlugins);
-"""
 if "UserModsModsManager.install(" not in s:
-    if s.count(needle) != 1:
-        raise SystemExit("Expected unique ModsManager.install call in FusionCore BootstrapActivity")
-    s = s.replace(needle, replacement, 1)
+    # FusionCore releases may format or qualify the Set declaration differently.
+    # Match the unique assignment instead of depending on one exact whitespace/type spelling.
+    pattern = re.compile(
+        r'(?m)^([ \\t]*)(?:(?:final\\s+)?(?:java\\.util\\.)?Set<String>\\s+(\\w+)\\s*=\\s*)'
+        r'ModsManager\\.install\\s*\\([^;]*?\\)\\s*;'
+    )
+    matches = list(pattern.finditer(s))
+    if len(matches) != 1:
+        calls = re.findall(r'ModsManager\\.install\\s*\\(', s)
+        raise SystemExit(
+            "Expected one assigned ModsManager.install call in FusionCore BootstrapActivity; "
+            f"found {len(calls)} call(s) and {len(matches)} compatible assignment(s)."
+        )
+    match = matches[0]
+    indent, official_set = match.group(1), match.group(2)
+    replacement = match.group(0) + f"""
+{indent}java.util.Set<String> userModsPlugins = UserModsModsManager.install(
+{indent}        appContext,
+{indent}        bepInExDir,
+{indent}        getIntent().getStringArrayListExtra("usermods_selected_mods"),
+{indent}        getIntent().getStringArrayListExtra("usermods_imported_dlls"));
+{indent}{official_set}.addAll(userModsPlugins);"""
+    s = s[:match.start()] + replacement + s[match.end():]
 p.write_text(s)
 PYUSERMODS
 
