@@ -131,7 +131,7 @@ class _AccountPageState extends State<AccountPage> {
       await _starlight.invokeMethod<bool>('openInnerslothLogin');
       if (mounted) {
         setState(() => _message =
-            'Página oficial da Innersloth aberta. Faça o Merge Google Play e toque no ✓ no topo para concluir o login.');
+            'Página oficial aberta. Faça o Merge Google Play e use Compartilhar no navegador para enviar o link ao UserMods.');
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -207,7 +207,7 @@ class _AccountPageState extends State<AccountPage> {
     setState(() {
       _expiresAt = date;
       _remaining = date.difference(DateTime.now());
-      _message = 'Credencial recebida pelo fluxo oficial da Innersloth, guardada criptografada e preparada no arquivo privado usado pelo plugin no estilo EriMods por $source. A aceitação final depende da resposta de autenticação do jogo.';
+      _message = 'Link recebido e credencial armazenada no espaço privado do aplicativo por $source. A aceitação final depende da resposta de autenticação do jogo.';
     });
   }
 
@@ -264,7 +264,7 @@ class _AccountPageState extends State<AccountPage> {
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text(
-            'Entre pela página oficial de gerenciamento de conta da Innersloth. Depois de concluir o Merge Google Play, toque no ✓ da barra superior para entregar o retorno diretamente ao UserMods. O plugin do jogo segue o fluxo do EriMods: entrega o token e responde às chamadas Authenticate e IsAuthenticated do Play Games.',
+            'Abra a página oficial da Innersloth, conclua o Merge Google Play e compartilhe o link de retorno com o UserMods. O aplicativo recebe o link compartilhado, mostra o prazo da credencial e prepara o login para o jogo.',
             textAlign: TextAlign.center),
           const SizedBox(height: 18),
           FilledButton.icon(
