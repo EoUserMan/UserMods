@@ -196,39 +196,38 @@ class MainActivity : FlutterActivity() {
     private fun prepareEriModsLoginForGame() {
         if (!starlightFile.exists()) {
             eriModsTokenFile.delete()
-            Log.i("UserModsAuth", "Nenhum login Innersloth salvo; o jogo seguirá a autenticação normal.")
+            Log.i("UserModsAuth", "Nenhum login Innersloth salvo; o jogo seguirá a autenticação normal como convidado.")
             return
         }
 
-        val payload = starlightFile.readBytes()
-        require(payload.size > 12) { "Armazenamento do login inválido." }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, starlightKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
-        val saved = org.json.JSONObject(cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8))
-        val token = saved.optString("token", "")
-        val expiry = saved.optLong("expiry", 0L)
-        require(token.split(".").size == 3 && expiry * 1000L > System.currentTimeMillis()) {
-            "O login Innersloth expirou ou está inválido. Entre novamente pela página da Innersloth."
-        }
-        validateGoogleToken(token, expiry)
+        try {
+            val payload = starlightFile.readBytes()
+            require(payload.size > 12) { "Armazenamento do login inválido." }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, starlightKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+            val saved = org.json.JSONObject(cipher.doFinal(payload.copyOfRange(12, payload.size)).toString(Charsets.UTF_8))
+            val token = saved.optString("token", "")
+            val expiry = saved.optLong("expiry", 0L)
+            require(token.split(".").size == 3 && expiry * 1000L > System.currentTimeMillis()) {
+                "O login Innersloth expirou ou está inválido."
+            }
+            validateGoogleToken(token, expiry)
 
-        // Match CriCri Mods: when an explicit, valid Innersloth Google login is
-        // prepared, discard only this app local EOS Device ID guest credential.
-        // This prevents EOS from reusing the guest identity during Google login.
-        val guestPrefsFile = File(applicationInfo.dataDir, "shared_prefs/EOS_KeychainPreferences.xml")
-        if (guestPrefsFile.exists()) {
-            val removed = deleteSharedPreferences("EOS_KeychainPreferences")
-            Log.i(
-                "UserModsAuth",
-                "Credencial EOS Guest local descartada antes do login Google: " + removed +
-                    "; arquivo restante=" + guestPrefsFile.exists() + "."
-            )
-        } else {
-            Log.i("UserModsAuth", "Nenhuma credencial EOS Guest local encontrada antes do login Google.")
-        }
+            // Só altera a identidade local de convidado depois de validar a credencial.
+            val guestPrefsFile = File(applicationInfo.dataDir, "shared_prefs/EOS_KeychainPreferences.xml")
+            if (guestPrefsFile.exists()) {
+                val removed = deleteSharedPreferences("EOS_KeychainPreferences")
+                Log.i("UserModsAuth", "Credencial Guest local removida para iniciar o fluxo Google: " + removed + ".")
+            }
 
-        writeEriModsToken(token)
-        Log.i("UserModsAuth", "Token Innersloth preparado no arquivo privado para o plugin de autenticação; credencial não registrada no log.")
+            writeEriModsToken(token)
+            Log.i("UserModsAuth", "Credencial Innersloth preparada para o plugin; token omitido dos logs.")
+        } catch (error: Exception) {
+            // An expired/corrupt local token must never stop FusionCore or guest play.
+            eriModsTokenFile.delete()
+            Log.w("UserModsAuth", "Login Innersloth indisponível (" + error.javaClass.simpleName +
+                "); continuando com autenticação normal/convidado.")
+        }
     }
     private fun consumeStarlightToken(): String? {
         if (!starlightFile.exists()) return null
