@@ -173,7 +173,7 @@ class _AccountPageState extends State<AccountPage> {
     }
     final expiry = _readExpiry(raw);
     if (expiry == null) {
-      setState(() => _message = 'Retorno inválido ou incompleto. Volte à página oficial da Innersloth e toque no ✓ depois do Merge.');
+      setState(() => _message = 'Retorno inválido ou incompleto. Volte à página oficial da Innersloth, conclua o Merge Google Play e compartilhe o link completo de retorno com o UserMods.');
       return;
     }
     final normalizedLink = _extractInnerslothUrl(raw);
@@ -321,7 +321,7 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Limpar prazo salvo')),
           const SizedBox(height: 8),
           const Text(
-            'A credencial principal fica criptografada no Android Keystore. O UserMods prepara uma cópia no armazenamento privado do app, e o plugin EoUserAccount a entrega ao fluxo de autenticação do Among Us.',
+            'A credencial fica protegida pelo Android Keystore. O plugin entrega o token ao fluxo oficial do Google Play Games; a confirmação final depende da resposta do serviço de autenticação do jogo.',
             style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
