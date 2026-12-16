@@ -243,6 +243,31 @@ for a in activities:
 p.write_text(s)
 PY
 
+# EriMods-style return: let Android offer UserMods in the system share sheet
+# for plain-text links copied/shared from the official Innersloth account page.
+python3 - "$MAIN/AndroidManifest.xml" <<'PYSHARE'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+pattern = re.compile(r'<activity\\b(?=[^>]*android:name="(?:\\.MainActivity|com\\.eouser\\.usermods\\.MainActivity)")[^>]*>.*?</activity>', re.S)
+match = pattern.search(s)
+if not match:
+    raise SystemExit("Could not find UserMods MainActivity in AndroidManifest.xml to add the share intent filter")
+block = match.group(0)
+if "android.intent.action.SEND" not in block:
+    intent_filter = """
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+"""
+    block = block.replace("</activity>", intent_filter + "        </activity>")
+    s = s[:match.start()] + block + s[match.end():]
+    p.write_text(s)
+PYSHARE
+
 # Add the FusionCore Android/NDK build configuration to the generated Flutter app.
 python3 - "$APP/build.gradle.kts" <<'PY'
 import sys
