@@ -62,6 +62,9 @@ class _AccountPageState extends State<AccountPage> {
     final seconds = prefs.getInt(_expiryKey);
     if (seconds != null) {
       _expiresAt = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+      _message = _expiresAt!.isAfter(DateTime.now())
+          ? 'Conta Innersloth conectada neste aparelho.'
+          : 'A credencial da Innersloth expirou. Conecte a conta novamente.';
       _tick();
     }
     if (mounted) setState(() => _loading = false);
