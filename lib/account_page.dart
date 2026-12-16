@@ -83,11 +83,11 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   String? _extractInnerslothUrl(String raw) {
-    return RegExp(r'https://accounts\.innersloth\.com/\S+')
+    final candidate = RegExp(r'https://accounts\.innersloth\.com/\S+')
         .firstMatch(raw.trim())
         ?.group(0);
+    return candidate?.replaceFirst(RegExp(r'[.,;)\]}]+$'), '');
   }
-
   int? _readExpiry(String raw) {
     final link = _extractInnerslothUrl(raw);
     if (link == null) return null;
