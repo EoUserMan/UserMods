@@ -78,89 +78,14 @@ class MainActivity : FlutterActivity() {
     // Open Innersloth's own account-management page in a Custom Tab.
     // The toolbar check action returns the current Innersloth page URL through its PendingIntent,
     // so the user can finish the merge without opening Android's share sheet.
+    // Mesmo fluxo prático do EriMods: abrir a página oficial da Innersloth
+    // no navegador e receber o link quando o usuário compartilhar a página de retorno.
     private fun openInnerslothAccountManagement() {
         getSharedPreferences(loginRequestPrefs, MODE_PRIVATE).edit()
             .putLong(loginRequestKey, System.currentTimeMillis()).apply()
-        // Start the official Google OAuth step with Innersloth as the redirect target.
-        val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
-        val loginUrl = "https://accounts.google.com/o/oauth2/v2/auth" +
-            "?client_id=" + Uri.encode(googleClientId) +
-            "&redirect_uri=" + Uri.encode("https://accounts.innersloth.com/google") +
-            "&response_type=code" +
-            "&scope=" + Uri.encode("openid profile") +
-            "&prompt=select_account"
-        val url = Uri.parse(loginUrl)
-        val callback = Intent(this, MainActivity::class.java)
-            .setAction("com.eouser.usermods.ACTION_INNERSLOTH_LOGIN")
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
-        // The browser fills the callback Intent data with the current Innersloth page URL.
-        val pending = android.app.PendingIntent.getActivity(this, 7, callback, pendingFlags)
-        val iconSize = (24 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        val icon = android.graphics.Bitmap.createBitmap(iconSize, iconSize, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(icon)
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = 5.5f
-            strokeCap = android.graphics.Paint.Cap.ROUND
-            strokeJoin = android.graphics.Paint.Join.ROUND
-        }
-        val scale = iconSize / 48f
-        canvas.save()
-        canvas.scale(scale, scale)
-        val check = android.graphics.Path().apply {
-            moveTo(8f, 25f)
-            lineTo(19f, 36f)
-            lineTo(41f, 11f)
-        }
-        canvas.drawPath(check, paint)
-        canvas.restore()
-        val action = android.os.Bundle().apply {
-            putParcelable("android.support.customtabs.customaction.ICON", icon)
-            putString("android.support.customtabs.customaction.DESCRIPTION", "Entrar na conta")
-            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
-        }
-        val menuItem = android.os.Bundle().apply {
-            putString("android.support.customtabs.customaction.MENU_ITEM_TITLE", "Entrar na conta")
-            putParcelable("android.support.customtabs.customaction.PENDING_INTENT", pending)
-        }
-        val menuItems = arrayListOf(menuItem)
-        val session = android.os.Bundle().apply {
-            putBinder("android.support.customtabs.extra.SESSION", null)
-        }
-        val intent = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).apply {
-            // Configure the Custom Tabs toolbar action and return callback.
-            putExtras(session)
-            putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
-            putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.rgb(25, 31, 35))
-            putExtra("android.support.customtabs.extra.ACTION_BUTTON_BUNDLE", action)
-            // CriCri ativa o tint do ícone e oferece o mesmo comando também no menu ⋮.
-            putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", true)
-            putParcelableArrayListExtra("android.support.customtabs.extra.MENU_ITEMS", menuItems)
-        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://accounts.innersloth.com/"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
         startActivity(intent)
-    }
-
-    private fun readInnerslothActionUrl(intent: Intent?): String? {
-        if (intent?.action != "com.eouser.usermods.ACTION_INNERSLOTH_LOGIN") return null
-        if (!loginWasRequested()) {
-            Log.w("UserModsAuth", "Ação ✓ ignorada: não há login Innersloth recente.")
-            return null
-        }
-        val raw = intent.dataString ?: return null
-        return try {
-            val uri = Uri.parse(raw)
-            require(uri.scheme == "https" && uri.host == "accounts.innersloth.com")
-            require(uri.getQueryParameter("store") == "google")
-            val token = uri.getQueryParameter("token") ?: throw IllegalArgumentException("Token ausente.")
-            validateGoogleToken(token)
-            raw
-        } catch (error: Exception) {
-            Log.w("UserModsAuth", "Ação ✓ acionada, mas o retorno Innersloth ainda não contém credencial válida: ${error.javaClass.simpleName}")
-            null
-        }
     }
 
     private fun loginWasRequested(): Boolean {
@@ -346,14 +271,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        pendingSharedText = readInnerslothActionUrl(intent) ?: readSharedText(intent)
+        pendingSharedText = readSharedText(intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingSharedText = readInnerslothActionUrl(intent) ?: readSharedText(intent)
+        pendingSharedText = readSharedText(intent)
         pendingSharedText?.let { shareEvents?.success(it) }
     }
 
