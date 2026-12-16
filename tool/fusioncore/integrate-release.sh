@@ -74,12 +74,12 @@ if "UserModsModsManager.install(" not in s:
     # FusionCore releases may format or qualify the Set declaration differently.
     # Match the unique assignment instead of depending on one exact whitespace/type spelling.
     pattern = re.compile(
-        r'(?m)^([ \\t]*)(?:(?:final\\s+)?(?:java\\.util\\.)?Set<String>\\s+(\\w+)\\s*=\\s*)'
-        r'ModsManager\\.install\\s*\\([^;]*?\\)\\s*;'
+        r'(?m)^([ \t]*)(?:(?:final\s+)?(?:java\.util\.)?Set<String>\s+(\w+)\s*=\s*)'
+        r'ModsManager\.install\s*\([^;]*?\)\s*;'
     )
     matches = list(pattern.finditer(s))
     if len(matches) != 1:
-        calls = re.findall(r'ModsManager\\.install\\s*\\(', s)
+        calls = re.findall(r'ModsManager\.install\s*\(', s)
         raise SystemExit(
             "Expected one assigned ModsManager.install call in FusionCore BootstrapActivity; "
             f"found {len(calls)} call(s) and {len(matches)} compatible assignment(s)."
