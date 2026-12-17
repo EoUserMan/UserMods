@@ -90,7 +90,7 @@ if "UserModsModsManager.install(" not in s:
 {indent}{official_set}.addAll(userModsPlugins);"""
         s = s[:match.start()] + replacement + s[match.end():]
     else:
-        calls = len(re.findall(r'ModsManager\\.install\\s*\\(', s))
+        calls = s.count("ModsManager.install(")
         print(
             "::warning::Optional imported-mod bridge was not injected: "
             f"found {calls} ModsManager.install call(s) and {len(matches)} compatible assignments. "
