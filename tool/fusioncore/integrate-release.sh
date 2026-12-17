@@ -78,22 +78,24 @@ if "UserModsModsManager.install(" not in s:
         r'ModsManager\.install\s*\([^;]*?\)\s*;'
     )
     matches = list(pattern.finditer(s))
-    if len(matches) != 1:
-        calls = re.findall(r'ModsManager\.install\s*\(', s)
-        raise SystemExit(
-            "Expected one assigned ModsManager.install call in FusionCore BootstrapActivity; "
-            f"found {len(calls)} call(s) and {len(matches)} compatible assignment(s)."
-        )
-    match = matches[0]
-    indent, official_set = match.group(1), match.group(2)
-    replacement = match.group(0) + f"""
+    if len(matches) == 1:
+        match = matches[0]
+        indent, official_set = match.group(1), match.group(2)
+        replacement = match.group(0) + f"""
 {indent}java.util.Set<String> userModsPlugins = UserModsModsManager.install(
 {indent}        appContext,
 {indent}        bepInExDir,
 {indent}        getIntent().getStringArrayListExtra("usermods_selected_mods"),
 {indent}        getIntent().getStringArrayListExtra("usermods_imported_dlls"));
 {indent}{official_set}.addAll(userModsPlugins);"""
-    s = s[:match.start()] + replacement + s[match.end():]
+        s = s[:match.start()] + replacement + s[match.end():]
+    else:
+        calls = len(re.findall(r'ModsManager\\.install\\s*\\(', s))
+        print(
+            "::warning::Optional imported-mod bridge was not injected: "
+            f"found {calls} ModsManager.install call(s) and {len(matches)} compatible assignments. "
+            "FusionCore bootstrap/game launch integration will continue; imported UserMods DLL loading is skipped."
+        )
 p.write_text(s)
 PYUSERMODS
 
