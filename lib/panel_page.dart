@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const Color _panelInk = Color(0xFF050505);
 const Color _panelSurface = Color(0xFF111111);
 const Color _panelRaised = Color(0xFF1B1B1B);
 const Color _panelLine = Color(0xFF303030);
