@@ -30,6 +30,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   static const _storageKey = 'usermods_settings_50_v1';
   static const _roomKey = 'usermods_open_room_enabled';
+  static const _favoritesKey = 'usermods_favorite_settings_v1';
   static const _bridge = MethodChannel('com.eouser.usermods/among');
   static const List<_SettingDefinition> _definitions = [
     _SettingDefinition('popup_notifications', 'Permitir notificações popup', 'Permite que o UserMods mostre avisos do sistema.', 'Notificações'),
@@ -90,6 +91,8 @@ class _SettingsPageState extends State<SettingsPage> {
   final TextEditingController _search = TextEditingController();
   bool _loading = true;
   bool _openRoom = false;
+  bool _favoritesOnly = false;
+  final Set<String> _favorites = <String>{};
   String _category = 'Todas';
 
   static const _categories = ['Todas', 'Notificações', 'Fila', 'Chat', 'Privacidade', 'Interface', 'Desempenho'];
@@ -118,6 +121,7 @@ class _SettingsPageState extends State<SettingsPage> {
       } catch (_) {}
     }
     _openRoom = prefs.getBool(_roomKey) ?? false;
+    _favorites.addAll(prefs.getStringList(_favoritesKey) ?? const <String>[]);
     if (mounted) setState(() => _loading = false);
   }
 
@@ -125,6 +129,18 @@ class _SettingsPageState extends State<SettingsPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_storageKey, jsonEncode(_values));
     await prefs.setBool(_roomKey, _openRoom);
+  }
+
+  Future<void> _toggleFavorite(String key) async {
+    setState(() {
+      if (_favorites.contains(key)) {
+        _favorites.remove(key);
+      } else {
+        _favorites.add(key);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_favoritesKey, _favorites.toList());
   }
 
   Future<void> _setSetting(_SettingDefinition item, bool value) async {
@@ -186,7 +202,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
     final visible = _definitions.where((item) {
-      final categoryMatch = _category == 'Todas' || item.category == _category;
+      final categoryMatch = _favoritesOnly
+          ? _favorites.contains(item.key)
+          : (_category == 'Todas' || item.category == _category);
       final queryMatch = query.isEmpty ||
         item.title.toLowerCase().contains(query) ||
         item.description.toLowerCase().contains(query);
@@ -266,6 +284,16 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             const SizedBox(height: 11),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                selected: _favoritesOnly,
+                avatar: Icon(_favoritesOnly ? Icons.star_rounded : Icons.star_border_rounded, size: 15),
+                label: Text(_favoritesOnly ? 'MOSTRANDO FAVORITOS' : 'FILTRAR FAVORITOS', style: const TextStyle(fontSize: 8)),
+                onSelected: (value) => setState(() => _favoritesOnly = value),
+              ),
+            ),
+            const SizedBox(height: 5),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: _categories.map((category) => Padding(
@@ -296,16 +324,24 @@ class _SettingsPageState extends State<SettingsPage> {
                   color: _settingsPanel,
                   borderRadius: BorderRadius.circular(12),
                   clipBehavior: Clip.antiAlias,
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    activeThumbColor: Colors.white,
-                    title: Text(item.title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
-                    subtitle: Text(item.category + ' · ' + item.description,
-                        style: const TextStyle(color: _settingsMuted, fontSize: 7, height: 1.45)),
-                    value: _values[item.key] ?? item.initialValue,
-                    onChanged: (value) => _setSetting(item, value),
-                  ),
+                  child: Row(children: [
+                    Expanded(child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      activeThumbColor: Colors.white,
+                      title: Text(item.title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
+                      subtitle: Text(item.category + ' · ' + item.description,
+                          style: const TextStyle(color: _settingsMuted, fontSize: 7, height: 1.45)),
+                      value: _values[item.key] ?? item.initialValue,
+                      onChanged: (value) => _setSetting(item, value),
+                    )),
+                    IconButton(
+                      tooltip: _favorites.contains(item.key) ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+                      onPressed: () => _toggleFavorite(item.key),
+                      icon: Icon(_favorites.contains(item.key) ? Icons.star_rounded : Icons.star_border_rounded,
+                        color: _favorites.contains(item.key) ? Colors.white : _settingsMuted, size: 18),
+                    ),
+                  ]),
                 ),
               )),
             const SizedBox(height: 11),
