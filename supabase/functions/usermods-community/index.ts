@@ -419,10 +419,14 @@ async function routeAction(db: any, account: Account, action: string, body: Reco
     if (message.sender_sub === account.google_sub) {
       return { status: 422, data: { error: "Você não pode denunciar sua própria mensagem." } };
     }
-    await db.from("usermods_reports").insert({
+    const { error: reportInsertError } = await db.from("usermods_reports").insert({
       room_id: room.id, message_id: messageId,
       reporter_sub: account.google_sub, target_sub: message.sender_sub, reason,
     });
+    if (reportInsertError?.code === "23505") {
+      return { status: 409, data: { error: "Você já denunciou esta mensagem." } };
+    }
+    if (reportInsertError) throw reportInsertError;
     return { ok: true };
   }
 
