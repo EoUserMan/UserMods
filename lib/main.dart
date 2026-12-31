@@ -612,13 +612,16 @@ class _OptimizationPageState extends State<OptimizationPage> {
             padding: const EdgeInsets.only(bottom: 7),
             child: Surface(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: Colors.white,
-                title: Text(key, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                subtitle: Text(_description(key), style: const TextStyle(color: muted, fontSize: 8)),
-                value: _values[key]!,
-                onChanged: (value) => _set(key, value),
+              child: Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: Colors.white,
+                  title: Text(key, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                  subtitle: Text(_description(key), style: const TextStyle(color: muted, fontSize: 8)),
+                  value: _values[key]!,
+                  onChanged: (value) => _set(key, value),
+                ),
               ),
             ),
           )),
