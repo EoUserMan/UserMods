@@ -355,6 +355,13 @@ class ModsPage extends StatefulWidget {
 
 class _ModsPageState extends State<ModsPage> {
   static const _key = 'usermods_imported_dlls';
+  static const _regionsKey = 'usermods_custom_regions_v1';
+  static const List<Map<String, String>> _officialRegions = [
+    {'name': 'North America', 'code': 'NA', 'host': 'Servidor oficial'},
+    {'name': 'Europe', 'code': 'EU', 'host': 'Servidor oficial'},
+    {'name': 'Asia', 'code': 'AS', 'host': 'Servidor oficial'},
+  ];
+  List<Map<String, String>> _customRegions = [];
   bool _loading = true;
   bool _busy = false;
   List<Map<String, dynamic>> _files = [];
@@ -363,6 +370,73 @@ class _ModsPageState extends State<ModsPage> {
   void initState() {
     super.initState();
     _load();
+    _loadRegions();
+  }
+
+  Future<void> _loadRegions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_regionsKey);
+    if (raw == null) return;
+    try {
+      final decoded = jsonDecode(raw) as List;
+      final values = decoded.whereType<Map>().map((e) => Map<String, String>.from(
+        e.map((key, value) => MapEntry(key.toString(), value.toString())),
+      )).toList();
+      if (mounted) setState(() => _customRegions = values);
+    } catch (_) {}
+  }
+
+  Future<void> _saveRegions() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_regionsKey, jsonEncode(_customRegions));
+  }
+
+  Future<void> _addRegion() async {
+    final name = TextEditingController();
+    final host = TextEditingController();
+    final port = TextEditingController(text: '22023');
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Adicionar região'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'Nome da região')),
+            const SizedBox(height: 8),
+            TextField(controller: host, decoration: const InputDecoration(labelText: 'Endereço do servidor')),
+            const SizedBox(height: 8),
+            TextField(controller: port, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Porta')),
+            const SizedBox(height: 10),
+            const Text('A região será salva no UserMods. A instalação no Among Us depende da integração do formato regionInfo.', style: TextStyle(color: muted, fontSize: 9, height: 1.45)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCELAR')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ADICIONAR')),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      final regionName = name.text.trim();
+      final serverHost = host.text.trim();
+      final serverPort = port.text.trim();
+      final validPort = int.tryParse(serverPort);
+      if (regionName.isEmpty || serverHost.isEmpty || validPort == null || validPort < 1 || validPort > 65535) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha nome, servidor e uma porta válida.')));
+      } else {
+        setState(() => _customRegions.add({'name': regionName, 'code': 'CUSTOM', 'host': serverHost, 'port': serverPort}));
+        await _saveRegions();
+      }
+    }
+    name.dispose();
+    host.dispose();
+    port.dispose();
+  }
+
+  Future<void> _removeRegion(int index) async {
+    setState(() => _customRegions.removeAt(index));
+    await _saveRegions();
   }
 
   Future<void> _load() async {
@@ -463,7 +537,50 @@ class _ModsPageState extends State<ModsPage> {
           title: 'Mods',
           subtitle: 'Gerencie seus arquivos e consulte os mods do catálogo.',
         ),
-        const SizedBox(height: 21),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            const Expanded(child: Text('REGIÕES', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1))),
+            TextButton.icon(onPressed: _addRegion, icon: const Icon(Icons.add, size: 15), label: const Text('ADICIONAR')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Surface(
+          padding: const EdgeInsets.all(11),
+          child: Column(
+            children: [
+              ..._officialRegions.map((region) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(children: [
+                  const Icon(Icons.public, size: 17, color: paper),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(region['name']!, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                    Text(region['host']!, style: const TextStyle(color: muted, fontSize: 8)),
+                  ])),
+                  Text(region['code']!, style: const TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w800)),
+                ]),
+              )),
+              if (_customRegions.isNotEmpty) const Divider(color: line, height: 16),
+              ...List.generate(_customRegions.length, (index) {
+                final region = _customRegions[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    const Icon(Icons.dns_outlined, size: 17, color: paper),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(region['name'] ?? 'Região personalizada', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                      Text('${region['host'] ?? ''}:${region['port'] ?? ''}', style: const TextStyle(color: muted, fontSize: 8)),
+                    ])),
+                    IconButton(onPressed: () => _removeRegion(index), icon: const Icon(Icons.delete_outline, color: muted, size: 17), tooltip: 'Remover região'),
+                  ]),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
         const Text('CATÁLOGO INICIAL', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
         const SizedBox(height: 9),
         _mod('OnePlayer', 'Experiência com um jogador.', Icons.person_outline, 'PLANEJADO'),
