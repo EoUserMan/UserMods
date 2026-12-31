@@ -110,20 +110,20 @@ jobs:
               'android.permission.POST_NOTIFICATIONS',
           ):
               if permission not in source:
-                  match = re.search(r'<manifest\\b[^>]*>', source)
+                  match = re.search(r'<manifest\b[^>]*>', source)
                   if not match:
                       raise SystemExit("Android manifest root was not found.")
-                  source = source[:match.end()] + f'\\n    <uses-permission android:name="{permission}" />' + source[match.end():]
+                  source = source[:match.end()] + f'\n    <uses-permission android:name="{permission}" />' + source[match.end():]
 
           if 'com.innersloth.spacemafia' not in source:
               source = source.replace(
                   '<application',
-                  '<queries><package android:name="com.innersloth.spacemafia"/></queries>\\n    <application',
+                  '<queries><package android:name="com.innersloth.spacemafia"/></queries>\n    <application',
                   1,
               )
 
           activity = re.search(
-              r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[\\s\\S]*?</activity>',
+              r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[\s\S]*?</activity>',
               source,
           )
           if not activity:
@@ -138,7 +138,7 @@ jobs:
                       <data android:mimeType="text/plain" />
                   </intent-filter>
               '''
-              block = block.replace('</activity>', share_filter + '\\n        </activity>')
+              block = block.replace('</activity>', share_filter + '\n        </activity>')
               source = source[:activity.start()] + block + source[activity.end():]
 
           manifest.write_text(source, encoding="utf-8")
