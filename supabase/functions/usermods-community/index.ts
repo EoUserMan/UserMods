@@ -417,6 +417,32 @@ async function routeAction(db: any, account: Account, action: string, body: Reco
     return { ok: true };
   }
 
+
+  if (action === "reports/review") {
+    if (!staff) return { status: 403, data: { error: "Ação disponível apenas para a moderação." } };
+    const reportId = String(body.reportId ?? "");
+    const { data: report, error: reportError } = await db
+      .from("usermods_reports")
+      .select("id,target_sub,reason")
+      .eq("id", reportId)
+      .eq("room_id", room.id)
+      .eq("status", "open")
+      .maybeSingle();
+    if (reportError) throw reportError;
+    if (!report) return { status: 404, data: { error: "Denúncia não encontrada ou já revisada." } };
+    const { error: updateError } = await db
+      .from("usermods_reports")
+      .update({ status: "reviewed" })
+      .eq("id", reportId)
+      .eq("room_id", room.id);
+    if (updateError) throw updateError;
+    await addAudit(
+      db, room.id, account.google_sub, "report_review",
+      String(report.target_sub ?? ""), "", "Denúncia revisada pela moderação.",
+    );
+    return { ok: true };
+  }
+
   if (action.startsWith("moderation/")) {
     if (!staff) return { status: 403, data: { error: "Ação disponível apenas para a moderação." } };
     const moderation = action.substring("moderation/".length);
