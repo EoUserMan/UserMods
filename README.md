@@ -60,7 +60,7 @@ A tabela legada `eouser_site_identities` e os três registros existentes foram p
 
 ## Runtime Android IL2CPP
 
-A branch integra o FusionCore do projeto All Of Us Mods como módulo Android e fixa a origem no commit `37cd79c057a3807d885f9010a7ec1d9a54f2c2fa`. O código é obtido durante o workflow de build, e a licença GPL-3.0 upstream é preservada em `android/fusioncore/FUSIONCORE-LICENSE.txt` dentro do workspace de build.
+A branch integra o FusionCore do projeto All Of Us Mods como módulo Android e fixa a origem no commit `37cd79c057a3807d885f9010a7ec1d9a54f2c2fa`. O código é obtido durante o workflow de build, e a licença GPL-3.0 upstream é preservada em `android/fusioncore/FUSIONCORE-LICENSE.txt` e incluída nos assets do runtime no APK.
 
 O workflow também compila um plugin de diagnóstico `.NET Standard 2.0` contra as assemblies BepInEx do runtime. Ele não altera partidas: apenas escreve um marcador no log quando BepInEx chama `Load()`.
 
