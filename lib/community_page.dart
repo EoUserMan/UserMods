@@ -33,10 +33,20 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   int _maxPlayers = 15;
 
   @override
-  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _load(); }
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    GameAccountService.identityChanges.addListener(_onIdentityChanged);
+    _load();
+  }
+
+  void _onIdentityChanged() {
+    _reloadIdentityAndRefresh();
+  }
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    GameAccountService.identityChanges.removeListener(_onIdentityChanged);
     _pollTimer?.cancel(); _roomCode.dispose(); _chatInput.dispose(); _moderatorCode.dispose();
     super.dispose();
   }
