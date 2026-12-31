@@ -142,7 +142,7 @@ class GameAccountService {
 
   static Uri _extractOfficialUrl(String rawValue) {
     final cleaned = rawValue.trim();
-    final match = RegExp(r'https://accounts\\.innersloth\\.com/[^\\s<>"]*')
+    final match = RegExp(r'https://accounts\.innersloth\.com/[^\s<>"]*')
         .firstMatch(cleaned);
     final candidate = (match?.group(0) ?? cleaned)
         .replaceAll(RegExp(r'[),.;]+$'), '');
