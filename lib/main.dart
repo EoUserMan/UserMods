@@ -1,48 +1,69 @@
 import 'dart:async';
-import 'package:file_picker/file_picker.dart';
-import 'profiles_page.dart';
-import 'account_page.dart';
-import 'supabase_account_panel.dart';
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> main() async {
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account_page.dart';
+import 'installer_page.dart';
+import 'profiles_page.dart';
+
+const Color ink = Color(0xFF050505);
+const Color panel = Color(0xFF111111);
+const Color raised = Color(0xFF191919);
+const Color line = Color(0xFF303030);
+const Color paper = Color(0xFFF4F4F4);
+const Color muted = Color(0xFF999999);
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: 'https://hgfegckrukgzrlluoqnp.supabase.co',
-    publishableKey: 'sb_publishable_gM_qdg5qgwjJ1UzBZ-ghrA_l-OCBhjX',
-  );
   runApp(const UserModsApp());
 }
-
-const Color ink = Color(0xFF000000);
-const Color panel = Color(0xFF111111);
-const Color panelLight = Color(0xFF202020);
-const Color violet = Color(0xFFFFFFFF);
-const Color cyan = Color(0xFFE5E5E5);
 
 class UserModsApp extends StatelessWidget {
   const UserModsApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: ink,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.white,
+        brightness: Brightness.dark,
+        surface: panel,
+      ),
+      fontFamily: 'VCR OSD Mono',
+      useMaterial3: true,
+    );
+
     return MaterialApp(
       title: 'UserMods',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: ink,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.white,
-          brightness: Brightness.dark,
-          surface: panel,
+      theme: theme.copyWith(
+        dividerColor: line,
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: raised,
+          labelStyle: const TextStyle(color: muted),
+          hintStyle: const TextStyle(color: muted),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: const BorderSide(color: Colors.white, width: 1.3),
+          ),
         ),
-        useMaterial3: true,
-        fontFamily: 'Roboto',
       ),
       home: const UserModsShell(),
     );
@@ -57,136 +78,139 @@ class UserModsShell extends StatefulWidget {
 }
 
 class _UserModsShellState extends State<UserModsShell> {
-  int selectedTab = 0;
-  final List<String> importedFiles = [];
+  int _tab = 0;
+  static const _pages = <Widget>[
+    ProfilesPage(),
+    ModsPage(),
+    OptimizationPage(),
+    LogsPage(),
+  ];
 
-  void addImportedFile(String name) {
-    setState(() => importedFiles.insert(0, name));
+  void _openProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ProfilePage()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const ProfilesPage(),
-      ModsPage(),
-      const OptimizationPage(),
-      HomePage(onOpenMods: () => setState(() => selectedTab = 1)),
-    ];
-
     return Scaffold(
+      backgroundColor: ink,
       body: SafeArea(
-        child: IndexedStack(index: selectedTab, children: pages),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(17, 11, 12, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: paper,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(Icons.extension_rounded, color: ink, size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('USERMODS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                        SizedBox(height: 2),
+                        Text('ANDROID MOD MANAGER', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: line),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text('2.0', style: TextStyle(color: muted, fontSize: 9)),
+                  ),
+                  IconButton(
+                    tooltip: 'Conta e login do Among Us',
+                    onPressed: _openProfile,
+                    icon: const Icon(Icons.person_outline, size: 22),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(index: _tab, children: _pages),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
-        height: 68,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        height: 70,
         backgroundColor: const Color(0xFF080808),
-        indicatorColor: Colors.white.withValues(alpha: 0.16),
-        selectedIndex: selectedTab,
-        onDestinationSelected: (index) => setState(() => selectedTab = index),
+        indicatorColor: const Color(0xFF292929),
+        selectedIndex: _tab,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.folder_special_outlined), selectedIcon: Icon(Icons.folder_special), label: 'Perfis'),
+          NavigationDestination(icon: Icon(Icons.folder_open_outlined), selectedIcon: Icon(Icons.folder), label: 'Perfis'),
           NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
-          NavigationDestination(icon: Icon(Icons.tune_rounded), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
+          NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
+          NavigationDestination(icon: Icon(Icons.terminal_outlined), selectedIcon: Icon(Icons.terminal), label: 'Logs'),
         ],
       ),
     );
   }
 }
 
-class HomePage extends StatelessWidget {
-  final VoidCallback onOpenMods;
-  const HomePage({super.key, required this.onOpenMods});
+class PageHeading extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+
+  const PageHeading({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const BrandHeader(),
-          const SizedBox(height: 26),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF080808), Color(0xFF202020), Color(0xFF101010)],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: .10)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: cyan.withValues(alpha: .13),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text('SUA CENTRAL DE MODS',
-                      style: TextStyle(color: cyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                ),
-                const SizedBox(height: 18),
-                const Text('Mods.\nDo seu jeito.',
-                    style: TextStyle(fontSize: 34, height: 1.04, fontWeight: FontWeight.w900, letterSpacing: -.8)),
-                const SizedBox(height: 10),
-                Text('Organize seus mods e descubra ferramentas para cuidar do seu jogo.',
-                    style: TextStyle(color: Colors.white.withValues(alpha: .72), height: 1.45)),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: onOpenMods,
-                  icon: const Icon(Icons.grid_view_rounded, size: 18),
-                  label: const Text('Explorar meus mods'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF17152A),
-                    padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(eyebrow.toUpperCase(), style: const TextStyle(color: muted, fontSize: 8, letterSpacing: 1.1)),
+        const SizedBox(height: 7),
+        Text(title, style: const TextStyle(fontSize: 23, height: 1.1, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(subtitle, style: const TextStyle(color: muted, fontSize: 10, height: 1.5)),
+      ],
+    );
+  }
+}
 
-              ],
-            ),
-          ),
-          const SizedBox(height: 27),
-          const SectionHeading(title: 'Sua biblioteca', action: '2 mods'),
-          const SizedBox(height: 13),
-          const ModTile(
-            name: 'OnePlayer',
-            description: 'Mod para partidas com um jogador.',
-            icon: Icons.person_rounded,
-            color: cyan,
-            status: 'Disponível na biblioteca',
-          ),
-          const SizedBox(height: 11),
-          const ModTile(
-            name: 'Color',
-            description: 'Personalização de cores no jogo.',
-            icon: Icons.palette_rounded,
-            color: violet,
-            status: 'Disponível na biblioteca',
-          ),
-          const SizedBox(height: 25),
-          const SectionHeading(title: 'Acesso rápido'),
-          const SizedBox(height: 13),
-          Row(
-            children: const [
-              Expanded(child: QuickTile(icon: Icons.bolt_rounded, title: 'Optimization', subtitle: 'Ferramentas')),
-              SizedBox(width: 11),
-              Expanded(child: QuickTile(icon: Icons.file_upload_rounded, title: 'Importar', subtitle: 'Adicionar arquivo')),
-            ],
-          ),
-          const SizedBox(height: 18),
-          const InfoNote(
-            icon: Icons.info_outline_rounded,
-            text: 'Esta é a primeira versão do UserMods. Algumas funções serão ativadas nas próximas atualizações.',
-          ),
-        ],
+class Surface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+
+  const Surface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: line),
       ),
+      child: child,
     );
   }
 }
@@ -199,347 +223,238 @@ class ModsPage extends StatefulWidget {
 }
 
 class _ModsPageState extends State<ModsPage> {
-  static const _storageKey = 'usermods_imported_dlls';
-  int _section = 0;
-  bool _picking = false;
+  static const _key = 'usermods_imported_dlls';
   bool _loading = true;
-  List<Map<String, dynamic>> _imported = [];
+  bool _busy = false;
+  List<Map<String, dynamic>> _files = [];
 
   @override
   void initState() {
     super.initState();
-    _loadImported();
+    _load();
   }
 
-  Future<void> _loadImported() async {
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
-    final items = <Map<String, dynamic>>[];
+    final raw = prefs.getString(_key);
+    final result = <Map<String, dynamic>>[];
     if (raw != null) {
       try {
-        for (final item in (jsonDecode(raw) as List)) {
-          if (item is Map) {
-            final entry = Map<String, dynamic>.from(item);
+        for (final value in jsonDecode(raw) as List) {
+          if (value is Map) {
+            final entry = Map<String, dynamic>.from(value);
             final path = entry['path']?.toString() ?? '';
-            if (path.isNotEmpty && await File(path).exists()) items.add(entry);
+            if (path.isNotEmpty && await File(path).exists()) result.add(entry);
           }
         }
-      } catch (_) {
-        // Um registro corrompido não impede abrir a biblioteca.
-      }
+      } catch (_) {}
     }
-    if (!mounted) return;
-    setState(() { _imported = items; _loading = false; });
+    if (mounted) setState(() { _files = result; _loading = false; });
   }
 
-  Future<void> _saveImported() async {
+  Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(_imported));
+    await prefs.setString(_key, jsonEncode(_files));
   }
 
-  Future<void> _pickDll() async {
-    if (_picking) return;
-    setState(() => _picking = true);
+  Future<void> _import() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['dll'],
+        allowMultiple: true,
       );
       if (result.isEmpty) return;
       final support = await getApplicationSupportDirectory();
-      final folder = Directory('${support.path}/eouserloader/imported-mods');
+      final folder = Directory(support.path + '/eouserloader/imported-mods');
       await folder.create(recursive: true);
-      var added = 0;
-      for (final picked in result) {
+      var count = 0;
+      for (final picked in result.files) {
         final sourcePath = picked.path;
         if (sourcePath == null || sourcePath.isEmpty) continue;
-        final original = File(sourcePath);
-        if (!await original.exists()) continue;
-        final safeName = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-        var target = File('${folder.path}/$safeName');
+        final source = File(sourcePath);
+        if (!await source.exists()) continue;
+        final safe = picked.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        var target = File(folder.path + '/' + safe);
         if (await target.exists()) {
-          final dot = safeName.lastIndexOf('.');
-          final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
-          final ext = dot > 0 ? safeName.substring(dot) : '.dll';
-          target = File('${folder.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$ext');
+          final dot = safe.lastIndexOf('.');
+          final stem = dot > 0 ? safe.substring(0, dot) : safe;
+          final ext = dot > 0 ? safe.substring(dot) : '.dll';
+          target = File(folder.path + '/' + stem + '_' + DateTime.now().microsecondsSinceEpoch.toString() + ext);
         }
-        await original.copy(target.path);
-        _imported.insert(0, {
+        await source.copy(target.path);
+        _files.insert(0, {
           'name': picked.name,
           'path': target.path,
           'size': await target.length(),
-          'importedAt': DateTime.now().toIso8601String(),
         });
-        added++;
+        count++;
       }
-      await _saveImported();
-      if (mounted && added > 0) {
-        setState(() => _section = 1);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$added DLL(s) adicionada(s) em Mods Importados.')),
-        );
+      await _save();
+      if (mounted && count > 0) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count arquivo(s) importado(s).')));
       }
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Falha ao importar DLL: $error')),
-        );
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao importar: $error')));
     } finally {
-      if (mounted) setState(() => _picking = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _removeDll(int index) async {
-    final entry = _imported[index];
-    final path = entry['path']?.toString();
+  Future<void> _remove(int index) async {
+    final path = _files[index]['path']?.toString();
     if (path != null) {
       try {
         final file = File(path);
         if (await file.exists()) await file.delete();
       } catch (_) {}
     }
-    setState(() => _imported.removeAt(index));
-    await _saveImported();
+    setState(() => _files.removeAt(index));
+    await _save();
   }
 
-  String _sizeLabel(dynamic value) {
-    final bytes = (value is num) ? value.toInt() : 0;
+  String _size(dynamic value) {
+    final bytes = value is num ? value.toInt() : 0;
     if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes < 1048576) return (bytes / 1024).toStringAsFixed(1) + ' KB';
+    return (bytes / 1048576).toStringAsFixed(1) + ' MB';
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PageTitle(title: 'Meus Mods', subtitle: 'Gerencie sua biblioteca e seus arquivos importados.'),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
-            child: Row(children: [
-              Expanded(child: _sectionButton('Mods disponíveis', 0)),
-              Expanded(child: _sectionButton('Mods Importados', 1)),
-            ]),
-          ),
-          const SizedBox(height: 20),
-          if (_section == 0) ...[
-            const ModTile(
-              name: 'OnePlayer',
-              description: 'Mod para partidas com um jogador.',
-              icon: Icons.person_rounded,
-              color: cyan,
-              status: 'Biblioteca inicial',
-            ),
-            const SizedBox(height: 12),
-            const ModTile(
-              name: 'Color',
-              description: 'Personalização de cores no jogo.',
-              icon: Icons.palette_rounded,
-              color: violet,
-              status: 'Biblioteca inicial',
-            ),
-            const SizedBox(height: 20),
-            const InfoNote(
-              icon: Icons.info_outline_rounded,
-              text: 'Os mods disponíveis aparecem aqui. A compatibilidade e o carregamento no Android dependem do runtime ARM64/IL2CPP.',
-            ),
-          ] else ...[
-            Row(children: [
-              const Expanded(child: SectionHeading(title: 'Suas DLLs importadas')),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 9, 18, 26),
+      children: [
+        const PageHeading(
+          eyebrow: 'Biblioteca',
+          title: 'Mods',
+          subtitle: 'Gerencie seus arquivos e consulte os mods do catálogo.',
+        ),
+        const SizedBox(height: 21),
+        const Text('CATÁLOGO INICIAL', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+        const SizedBox(height: 9),
+        _mod('OnePlayer', 'Experiência com um jogador.', Icons.person_outline, 'PLANEJADO'),
+        const SizedBox(height: 8),
+        _mod('Color', 'Personalização de cores no jogo.', Icons.palette_outlined, 'PLANEJADO'),
+        const SizedBox(height: 20),
+        const Text('INSTALADOR', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+        const SizedBox(height: 9),
+        Surface(
+          child: Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, size: 23),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Preparar BepInEx', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 4),
+                    Text('Validar um pacote ZIP local.', style: TextStyle(color: muted, fontSize: 9)),
+                  ],
+                ),
+              ),
               IconButton(
-                tooltip: 'Importar DLL',
-                onPressed: _picking ? null : _pickDll,
-                icon: _picking
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.add_circle_outline, color: Colors.white),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BepInExInstallerPage())),
+                icon: const Icon(Icons.arrow_forward),
               ),
-            ]),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _picking ? null : _pickDll,
-                icon: _picking
-                    ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.file_upload_outlined),
-                label: Text(_picking ? 'Importando...' : 'Importar DLL do aparelho'),
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const InfoNote(
-              icon: Icons.info_outline_rounded,
-              text: 'As DLLs são copiadas para a pasta privada do UserMods e ficam salvas mesmo depois de fechar o app. Importar ainda não ativa nem executa a DLL no Among Us.',
-            ),
-            const SizedBox(height: 16),
-            if (_loading)
-              const Center(child: Padding(
-                padding: EdgeInsets.all(22),
-                child: CircularProgressIndicator(color: Colors.white),
-              ))
-            else if (_imported.isEmpty)
-              const EmptyState(icon: Icons.inbox_outlined, text: 'Nenhuma DLL importada ainda.')
-            else
-              ...List.generate(_imported.length, (index) {
-                final entry = _imported[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
-                    child: Row(children: [
-                      const Icon(Icons.extension_outlined, color: Colors.white, size: 22),
-                      const SizedBox(width: 11),
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(entry['name']?.toString() ?? 'mod.dll',
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 4),
-                          Text(_sizeLabel(entry['size']),
-                              style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                        ],
-                      )),
-                      IconButton(
-                        tooltip: 'Remover DLL',
-                        onPressed: () => _removeDll(index),
-                        icon: const Icon(Icons.delete_outline, color: Colors.white70),
-                      ),
-                    ]),
-                  ),
-                );
-              }),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionButton(String label, int index) {
-    final selected = _section == index;
-    return TextButton(
-      onPressed: () => setState(() => _section = index),
-      style: TextButton.styleFrom(
-        backgroundColor: selected ? Colors.white : Colors.transparent,
-        foregroundColor: selected ? Colors.black : Colors.white70,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 5),
-      ),
-      child: Text(label, textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-    );
-  }
-}
-
-class ImportPage extends StatefulWidget {
-  final List<String> importedFiles;
-  final ValueChanged<String> onImported;
-
-  const ImportPage({super.key, required this.importedFiles, required this.onImported});
-
-  @override
-  State<ImportPage> createState() => _ImportPageState();
-}
-
-class _ImportPageState extends State<ImportPage> {
-  bool picking = false;
-
-  Future<void> pickFile() async {
-    setState(() => picking = true);
-    try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['dll', 'zip', 'apk'],
-      );
-      if (!mounted) return;
-      if (result.isNotEmpty) {
-        final file = result.single;
-        widget.onImported(file.name);
-        final isDll = file.extension?.toLowerCase() == 'dll';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(isDll
-                ? 'DLL adicionada à lista. DLLs de Windows não executam no Android.'
-                : '${file.name} adicionado à lista de importações.'),
+            ],
           ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível importar o arquivo: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => picking = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PageTitle(title: 'Importar arquivos', subtitle: 'Adicione arquivos à sua lista.'),
-          const SizedBox(height: 22),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: panel,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: violet.withValues(alpha: .38)),
-            ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(child: Text('ARQUIVOS IMPORTADOS', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1))),
+            Text(_files.length.toString().padLeft(2, '0'), style: const TextStyle(color: muted, fontSize: 9)),
+          ],
+        ),
+        const SizedBox(height: 9),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _import,
+          icon: _busy
+              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.add, size: 17),
+          label: Text(_busy ? 'IMPORTANDO...' : 'IMPORTAR DLL'),
+        ),
+        const SizedBox(height: 9),
+        if (_loading)
+          const Center(child: CircularProgressIndicator(color: Colors.white))
+        else if (_files.isEmpty)
+          const Surface(
             child: Column(
               children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    color: violet.withValues(alpha: .15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Icon(Icons.file_upload_outlined, color: violet, size: 32),
+                Icon(Icons.inbox_outlined, color: muted, size: 25),
+                SizedBox(height: 8),
+                Text('Nenhum arquivo importado.', style: TextStyle(color: muted, fontSize: 9)),
+              ],
+            ),
+          )
+        else
+          ...List.generate(_files.length, (index) {
+            final item = _files[index];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Surface(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: Row(
+                  children: [
+                    const Icon(Icons.insert_drive_file_outlined, color: paper, size: 19),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item['name']?.toString() ?? 'mod.dll', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)),
+                          const SizedBox(height: 4),
+                          Text(_size(item['size']), style: const TextStyle(color: muted, fontSize: 8)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _remove(index),
+                      icon: const Icon(Icons.delete_outline, size: 19, color: muted),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                const Text('Escolha um arquivo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 7),
-                Text('Formatos aceitos nesta versão: DLL, ZIP e APK',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12)),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: picking ? null : pickFile,
-                  icon: picking
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.folder_open_rounded),
-                  label: Text(picking ? 'Abrindo...' : 'Selecionar arquivo'),
-                ),
+              ),
+            );
+          }),
+        const SizedBox(height: 9),
+        const Text(
+          'Importar apenas copia DLLs para o armazenamento privado. Isso não executa nem ativa os arquivos no Among Us.',
+          style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+        ),
+      ],
+    );
+  }
+
+  Widget _mod(String name, String description, IconData icon, String state) {
+    return Surface(
+      child: Row(
+        children: [
+          Container(
+            width: 41,
+            height: 41,
+            decoration: BoxDecoration(color: raised, borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, color: paper, size: 21),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(description, style: const TextStyle(color: muted, fontSize: 9)),
+                const SizedBox(height: 6),
+                Text(state, style: const TextStyle(color: Colors.white70, fontSize: 8)),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          const InfoNote(
-            icon: Icons.warning_amber_rounded,
-            text: 'Importar não significa executar. DLLs são arquivos de Windows e não podem ser carregadas diretamente pelo Android. APKs também exigem instalação e permissões do sistema.',
-          ),
-          const SizedBox(height: 25),
-          const SectionHeading(title: 'Importações recentes'),
-          const SizedBox(height: 12),
-          if (widget.importedFiles.isEmpty)
-            const EmptyState(icon: Icons.inbox_outlined, text: 'Nenhum arquivo importado ainda.')
-          else
-            ...widget.importedFiles.map((name) => Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: FileRow(name: name),
-                )),
+          const Icon(Icons.chevron_right, color: muted, size: 18),
         ],
       ),
     );
@@ -554,646 +469,386 @@ class OptimizationPage extends StatefulWidget {
 }
 
 class _OptimizationPageState extends State<OptimizationPage> {
-  final Map<String, bool> enabled = {
-    'Animações reduzidas no app': false,
+  static const _key = 'usermods_optimization_v2';
+  final Map<String, bool> _values = {
+    'Animações reduzidas': false,
     'Atualizações em segundo plano': false,
     'Alertas de manutenção': true,
   };
+  bool _loading = true;
 
   @override
-  Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PageTitle(title: 'Optimization', subtitle: 'Ferramentas e ajustes de desempenho.'),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF173B49), Color(0xFF20234A)]),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.speed_rounded, color: cyan, size: 38),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Central de otimização', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                      SizedBox(height: 4),
-                      Text('Ajustes seguros do próprio aplicativo.', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-          const SectionHeading(title: 'Ajustes disponíveis'),
-          const SizedBox(height: 8),
-          ...enabled.keys.map((label) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: cyan,
-                title: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                  label == 'Animações reduzidas no app'
-                      ? 'Reduz efeitos visuais dentro do UserMods.'
-                      : label == 'Atualizações em segundo plano'
-                          ? 'Preferência para futuras verificações automáticas.'
-                          : 'Lembretes sobre atualizações e manutenção.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: .52), fontSize: 11),
-                ),
-                value: enabled[label]!,
-                onChanged: (value) => setState(() => enabled[label] = value),
-              )),
-          const SizedBox(height: 12),
-          const InfoNote(
-            icon: Icons.shield_outlined,
-            text: 'No Android, o UserMods não promete aumentar FPS nem limpar a memória de outros apps. Otimizações avançadas dependerão de recursos reais e das permissões permitidas pelo sistema.',
-          ),
-        ],
-      ),
-    );
+  void initState() {
+    super.initState();
+    _load();
   }
-}
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          PageTitle(title: 'Configurações', subtitle: 'Informações e preferências do UserMods.'),
-          SizedBox(height: 22),
-          SettingsTile(icon: Icons.info_outline_rounded, title: 'Sobre o UserMods', subtitle: 'Versão 1.0.0 • Android primeiro'),
-          SettingsTile(icon: Icons.palette_outlined, title: 'Aparência', subtitle: 'Tema escuro'),
-          SettingsTile(icon: Icons.system_update_alt_rounded, title: 'Atualizações', subtitle: 'Sistema de atualização em desenvolvimento'),
-          SizedBox(height: 18),
-          InfoNote(icon: Icons.favorite_border_rounded, text: 'Criado por EoUser. Mais mods e recursos chegarão em futuras atualizações.'),
-        ],
-      ),
-    );
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw != null) {
+      try {
+        final saved = Map<String, dynamic>.from(jsonDecode(raw));
+        for (final key in _values.keys.toList()) {
+          if (saved[key] is bool) _values[key] = saved[key] as bool;
+        }
+      } catch (_) {}
+    }
+    if (mounted) setState(() => _loading = false);
   }
-}
 
-class AppPage extends StatelessWidget {
-  final Widget child;
-  const AppPage({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      child: child,
-    );
+  Future<void> _set(String key, bool value) async {
+    setState(() => _values[key] = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(_values));
   }
-}
 
-class BrandHeader extends StatelessWidget {
-  const BrandHeader({super.key});
+  String _description(String key) {
+    if (key == 'Animações reduzidas') return 'Reduz efeitos visuais dentro do UserMods.';
+    if (key == 'Atualizações em segundo plano') return 'Preferência para verificações futuras.';
+    return 'Exibe avisos de manutenção no aplicativo.';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 9, 18, 25),
       children: [
-        Container(
-          width: 43,
-          height: 43,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: const LinearGradient(colors: [Color(0xFFFFFFFF), Color(0xFF777777)]),
+        const PageHeading(
+          eyebrow: 'Desempenho',
+          title: 'Optimizar',
+          subtitle: 'Ajustes locais para deixar a interface mais leve.',
+        ),
+        const SizedBox(height: 20),
+        const Surface(
+          padding: EdgeInsets.all(17),
+          child: Row(
+            children: [
+              Icon(Icons.speed_outlined, size: 30),
+              SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MODO LEVE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 5),
+                    Text('Preferências aplicadas ao próprio UserMods.', style: TextStyle(color: muted, fontSize: 9)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          child: const Icon(Icons.extension_rounded, color: Colors.black, size: 24),
         ),
-        const SizedBox(width: 12),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('UserMods', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: -.4)),
-            Text('MODS • TOOLS • MORE', style: TextStyle(fontSize: 9, letterSpacing: 1.35, color: Colors.white54, fontWeight: FontWeight.w700)),
-          ],
-        ),
-        const Spacer(),
-        IconButton(
-          tooltip: 'Meu perfil',
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage())),
-          icon: const Icon(Icons.account_circle_rounded, color: Colors.white, size: 29),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(30)),
-          child: const Row(children: [
-            Icon(Icons.circle, color: cyan, size: 7),
-            SizedBox(width: 6),
-            Text('v1.0.0', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-          ]),
+        const SizedBox(height: 19),
+        const Text('PREFERÊNCIAS', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+        const SizedBox(height: 9),
+        if (_loading)
+          const Center(child: CircularProgressIndicator(color: Colors.white))
+        else
+          ..._values.keys.map((key) => Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: Colors.white,
+                title: Text(key, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                subtitle: Text(_description(key), style: const TextStyle(color: muted, fontSize: 8)),
+                value: _values[key]!,
+                onChanged: (value) => _set(key, value),
+              ),
+            ),
+          )),
+        const SizedBox(height: 9),
+        const Text(
+          'Essas opções não alteram o Android nem prometem aumentar o FPS do jogo. Otimizações externas exigem APIs e permissões específicas.',
+          style: TextStyle(color: muted, fontSize: 9, height: 1.5),
         ),
       ],
     );
   }
 }
 
-class PageTitle extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  const PageTitle({super.key, required this.title, required this.subtitle});
+class LogsPage extends StatefulWidget {
+  const LogsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const BrandHeader(),
-          const SizedBox(height: 27),
-          Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -.6)),
-          const SizedBox(height: 5),
-          Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: .55), fontSize: 13)),
-        ],
-      );
+  State<LogsPage> createState() => _LogsPageState();
 }
 
-class SectionHeading extends StatelessWidget {
-  final String title;
-  final String? action;
-  const SectionHeading({super.key, required this.title, this.action});
-
-  @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          const Spacer(),
-          if (action != null) Text(action!, style: const TextStyle(color: cyan, fontSize: 11, fontWeight: FontWeight.w700)),
-        ],
-      );
-}
-
-class ModTile extends StatelessWidget {
-  final String name;
-  final String description;
-  final String status;
-  final IconData icon;
-  final Color color;
-
-  const ModTile({
-    super.key,
-    required this.name,
-    required this.description,
-    required this.icon,
-    required this.color,
-    required this.status,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: panel,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: .055)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(15)),
-              child: Icon(icon, color: color, size: 25),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 3),
-                  Text(description, style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 11)),
-                  const SizedBox(height: 6),
-                  Text(status, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white38),
-          ],
-        ),
-      );
-}
-
-class QuickTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  const QuickTile({super.key, required this.icon, required this.title, required this.subtitle});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(17)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: cyan, size: 23),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: .5), fontSize: 10)),
-        ]),
-      );
-}
-
-class InfoNote extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const InfoNote({super.key, required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(15)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: cyan, size: 18),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(color: Colors.white.withValues(alpha: .7), fontSize: 11, height: 1.45))),
-        ]),
-      );
-}
-
-class EmptyState extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const EmptyState({super.key, required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
-        child: Column(children: [
-          Icon(icon, color: Colors.white38, size: 30),
-          const SizedBox(height: 9),
-          Text(text, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        ]),
-      );
-}
-
-class FileRow extends StatelessWidget {
-  final String name;
-  const FileRow({super.key, required this.name});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          const Icon(Icons.insert_drive_file_outlined, color: violet),
-          const SizedBox(width: 10),
-          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-          const Icon(Icons.check_circle_outline, color: cyan, size: 18),
-        ]),
-      );
-}
-
-class SettingsTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  const SettingsTile({super.key, required this.icon, required this.title, required this.subtitle});
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 3),
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(color: panelLight, borderRadius: BorderRadius.circular(13)),
-          child: Icon(icon, color: cyan),
-        ),
-        title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-      );
-}
-
-class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
-  @override
-  State<ProfilePage> createState() => _ProfilePageState();
-}
-
-class _ProfilePageState extends State<ProfilePage> {
-  final _formKey = GlobalKey<FormState>();
-  final _friendId = TextEditingController(text: 'closesense#5474');
-  final _channel = TextEditingController();
-  final _channelUrl = TextEditingController();
-  final _reason = TextEditingController();
-  final _subscribers = TextEditingController();
-  String _platform = 'YouTube';
-  bool _sent = false;
-
-  @override
-  void dispose() {
-    _friendId.dispose();
-    _channel.dispose();
-    _channelUrl.dispose();
-    _reason.dispose();
-    _subscribers.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submitRequest() async {
-    if (!_formKey.currentState!.validate()) return;
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Entre na sua conta UserMods antes de enviar uma solicitação CC.')),
-      );
-      return;
-    }
-    final subscriberCount = int.tryParse(_subscribers.text.trim());
-    if (subscriberCount == null || subscriberCount < 1000) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A tag CC exige pelo menos 1.000 inscritos no YouTube.')));
-      return;
-    }
-    try {
-      await Supabase.instance.client.from('cc_requests').insert({
-        'user_id': user.id,
-        'friend_id': _friendId.text.trim(),
-        'channel_name': _channel.text.trim(),
-        'platform': _platform,
-        'subscribers': subscriberCount,
-        'channel_url': _channelUrl.text.trim(),
-        'reason': _reason.text.trim(),
-      });
-      if (!mounted) return;
-      setState(() => _sent = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Solicitação CC enviada para análise!')),
-      );
-    } on PostgrestException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível enviar: ${error.message}')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao enviar solicitação: $error')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AppPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PageTitle(title: 'Perfil e verificação', subtitle: 'Identidade, selo e solicitações de criador.'),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage())),
-              icon: const Icon(Icons.account_circle_outlined),
-              label: const Text('Conta Among Us / Login Starlight'),
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 13)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const SupabaseAccountPanel(),
-          const SizedBox(height: 12),
-          const CcMembershipCard(),
-          const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: violet.withValues(alpha: .28))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('PRÉVIA DO PERFIL', style: TextStyle(color: cyan, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-              const SizedBox(height: 15),
-              Row(children: [
-                Container(width: 48, height: 48, decoration: BoxDecoration(gradient: const LinearGradient(colors: [violet, cyan]), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.person_rounded, color: Colors.white, size: 27)),
-                const SizedBox(width: 12),
-                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('Seu nome', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    SizedBox(width: 6),
-                    VerifiedMark(color: Color(0xFF42A5F5)),
-                  ]),
-                  SizedBox(height: 7),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    ProfileTag(label: 'CRIADOR', first: Color(0xFF555555), second: Color(0xFF222222)),
-                    SizedBox(width: 6),
-                    ProfileTag(label: 'DUAS CORES', first: Color(0xFF777777), second: Color(0xFF333333)),
-                  ]),
-                ])),
-              ]),
-              const SizedBox(height: 12),
-              Text('Exemplo visual. O selo e as tags reais serão atribuídos pelo painel administrativo.', style: TextStyle(color: Colors.white.withValues(alpha: .55), fontSize: 11, height: 1.4)),
-            ]),
-          ),
-          const SizedBox(height: 22),
-          const SectionHeading(title: 'Solicitar tag CC'),
-          const SizedBox(height: 7),
-          Text('Preencha os dados para solicitar uma análise como criador de conteúdo.', style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12, height: 1.45)),
-          const SizedBox(height: 14),
-          Form(key: _formKey, child: Column(children: [
-            _profileField(controller: _friendId, label: 'Friend ID', hint: 'Seu Friend Code do Among Us', icon: Icons.tag_rounded),
-            const SizedBox(height: 11),
-            _profileField(controller: _channel, label: 'Nome do canal', hint: 'Nome do seu canal ou perfil', icon: Icons.account_circle_outlined),
-            const SizedBox(height: 11),
-            DropdownButtonFormField<String>(
-              value: _platform,
-              decoration: _fieldDecoration('Plataforma', Icons.video_library_outlined),
-              items: const ['YouTube'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-              onChanged: (value) => setState(() => _platform = value ?? 'YouTube'),
-            ),
-            const SizedBox(height: 11),
-            _profileField(controller: _subscribers, label: 'Inscritos no YouTube', hint: 'Mínimo: 1000', icon: Icons.people_alt_outlined, keyboardType: TextInputType.number),
-            const SizedBox(height: 11),
-            _profileField(controller: _channelUrl, label: 'Link do canal', hint: 'https://...', icon: Icons.link_rounded, keyboardType: TextInputType.url),
-            const SizedBox(height: 11),
-            _profileField(controller: _reason, label: 'Por que deseja a tag CC?', hint: 'Conte um pouco sobre seu conteúdo', icon: Icons.edit_note_rounded, maxLines: 3),
-            const SizedBox(height: 15),
-            SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: _submitRequest,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('Enviar solicitação'),
-              style: FilledButton.styleFrom(backgroundColor: violet, padding: const EdgeInsets.symmetric(vertical: 14)),
-            )),
-            if (_sent) ...[
-              const SizedBox(height: 10),
-              const InfoNote(icon: Icons.info_outline_rounded, text: 'Sua solicitação foi enviada ao Supabase e ficará aguardando análise da equipe.'),
-            ],
-          ])),
-          const SizedBox(height: 18),
-          const InfoNote(icon: Icons.verified_user_outlined, text: 'O selo e as tags oficiais só podem ser concedidos pela equipe autorizada. O status da solicitação será controlado pelo servidor.'),
-        ],
-      ),
-    );
-  }
-
-  Widget _profileField({required TextEditingController controller, required String label, required String hint, required IconData icon, TextInputType? keyboardType, int maxLines = 1}) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      style: const TextStyle(fontSize: 13),
-      decoration: _fieldDecoration(label, icon).copyWith(hintText: hint),
-      validator: (value) => (value == null || value.trim().isEmpty) ? 'Preencha este campo.' : null,
-    );
-  }
-
-  InputDecoration _fieldDecoration(String label, IconData icon) => InputDecoration(
-    labelText: label,
-    prefixIcon: Icon(icon, size: 19),
-    filled: true,
-    fillColor: panel,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .08))),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: .08))),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: violet)),
-  );
-}
-
-
-class CcMembershipCard extends StatefulWidget {
-  const CcMembershipCard({super.key});
-
-  @override
-  State<CcMembershipCard> createState() => _CcMembershipCardState();
-}
-
-class _CcMembershipCardState extends State<CcMembershipCard> {
-  StreamSubscription<dynamic>? _authSubscription;
+class _LogsPageState extends State<LogsPage> {
+  static const _key = 'usermods_local_logs_v1';
+  static const MethodChannel _game = MethodChannel('com.eouser.usermods/amongus');
+  List<String> _logs = [];
   bool _loading = true;
-  String _status = 'none';
-  String? _error;
+  bool _checking = false;
 
   @override
   void initState() {
     super.initState();
-    _loadStatus();
-    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-      _loadStatus();
-    });
+    _load();
   }
 
-  @override
-  void dispose() {
-    _authSubscription?.cancel();
-    super.dispose();
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    _logs = prefs.getStringList(_key) ?? [];
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _loadStatus() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  Future<void> _write(String message) async {
+    final prefs = await SharedPreferences.getInstance();
+    final stamp = DateTime.now().toIso8601String().replaceFirst('T', ' ');
+    _logs.insert(0, '[' + stamp + '] ' + message);
+    if (_logs.length > 100) _logs = _logs.take(100).toList();
+    await prefs.setStringList(_key, _logs);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _checkGame() async {
+    if (_checking) return;
+    setState(() => _checking = true);
     try {
-      final client = Supabase.instance.client;
-      final user = client.auth.currentUser;
-      if (user == null) {
-        if (mounted) setState(() { _status = 'none'; _loading = false; });
-        return;
-      }
-
-      final memberships = await client
-          .from('cc_memberships')
-          .select('status')
-          .eq('user_id', user.id)
-          .limit(1);
-      if (memberships.isNotEmpty) {
-        _status = memberships.first['status']?.toString() ?? 'none';
-      } else {
-        final requests = await client
-            .from('cc_requests')
-            .select('status')
-            .eq('user_id', user.id)
-            .order('created_at', ascending: false)
-            .limit(1);
-        _status = requests.isEmpty
-            ? 'none'
-            : requests.first['status']?.toString() ?? 'none';
-      }
-      if (mounted) setState(() => _loading = false);
-    } catch (error) {
-      if (mounted) setState(() { _error = 'Não foi possível consultar o CC.'; _loading = false; });
+      final result = await _game.invokeMapMethod<String, dynamic>('inspect');
+      final installed = result?['installed'] == true;
+      final version = result?['versionName']?.toString();
+      await _write(installed
+          ? 'Among Us encontrado' + (version == null ? '.' : ' • versão ' + version + '.')
+          : 'Among Us não encontrado neste aparelho.');
+    } on PlatformException catch (error) {
+      await _write('Falha na verificação do jogo: ' + error.code + '.');
+    } on MissingPluginException {
+      await _write('Bridge Android indisponível nesta build.');
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
+  }
+
+  Future<void> _clear() async {
+    _logs.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key);
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = switch (_status) {
-      'approved' => 'CC aprovado',
-      'revoked' => 'CC revogado',
-      'pending' => 'Solicitação CC em análise',
-      'rejected' => 'Solicitação CC rejeitada',
-      _ => 'Nenhuma autorização CC',
-    };
-    final description = switch (_status) {
-      'approved' => 'Sua autorização é compartilhada com o site EoUser-BR.',
-      'revoked' => 'A equipe revogou sua autorização CC.',
-      'pending' => 'Sua solicitação está aguardando análise da equipe.',
-      'rejected' => 'Sua última solicitação não foi aprovada.',
-      _ => 'Entre na conta UserMods e envie uma solicitação para obter CC.',
-    };
-    final color = _status == 'approved'
-        ? Colors.greenAccent
-        : _status == 'revoked' || _status == 'rejected'
-            ? Colors.redAccent
-            : Colors.white70;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(children: [
-        Icon(
-          _status == 'approved' ? Icons.verified_rounded : Icons.badge_outlined,
-          color: color,
-          size: 25,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 9, 18, 25),
+      children: [
+        const PageHeading(
+          eyebrow: 'Diagnóstico local',
+          title: 'Logs',
+          subtitle: 'Eventos registrados pelo próprio UserMods.',
         ),
-        const SizedBox(width: 11),
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 18),
+        Row(
           children: [
-            Text(_loading ? 'Verificando CC...' : title,
-                style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-            const SizedBox(height: 3),
-            Text(_error ?? description,
-                style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _checking ? null : _checkGame,
+                icon: _checking
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.search, size: 16),
+                label: const Text('VERIFICAR AMONG US'),
+              ),
+            ),
+            IconButton(
+              onPressed: _logs.isEmpty ? null : _clear,
+              tooltip: 'Limpar logs',
+              icon: const Icon(Icons.delete_outline, color: muted),
+            ),
           ],
-        )),
-        IconButton(
-          tooltip: 'Atualizar status CC',
-          onPressed: _loading ? null : _loadStatus,
-          icon: _loading
-              ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.refresh_rounded, color: Colors.white70),
         ),
-      ]),
+        const SizedBox(height: 9),
+        Surface(
+          child: Row(
+            children: [
+              const Icon(Icons.storage_outlined, size: 18),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  _loading ? 'LENDO...' : _logs.length.toString() + ' REGISTRO(S) LOCAL(IS)',
+                  style: const TextStyle(color: muted, fontSize: 9),
+                ),
+              ),
+              const Text('LOCAL', style: TextStyle(color: muted, fontSize: 8)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 9),
+        if (_loading)
+          const Center(child: CircularProgressIndicator(color: Colors.white))
+        else if (_logs.isEmpty)
+          const Surface(
+            child: Text(
+              'Nenhum evento registrado. Use “Verificar Among Us” para criar o primeiro diagnóstico.',
+              style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+            ),
+          )
+        else
+          ..._logs.map((entry) => Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Surface(
+              padding: const EdgeInsets.all(10),
+              child: Text(entry, style: const TextStyle(color: Colors.white70, fontSize: 8, height: 1.5)),
+            ),
+          )),
+      ],
     );
   }
 }
 
-class VerifiedMark extends StatelessWidget {
-  final Color color;
-  const VerifiedMark({super.key, required this.color});
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
   @override
-  Widget build(BuildContext context) => Icon(Icons.verified_rounded, color: color, size: 19);
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ink,
+      appBar: AppBar(title: const Text('CONTA / PERFIL')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 26),
+        children: [
+          const PageHeading(
+            eyebrow: 'Identidade',
+            title: 'Seu perfil',
+            subtitle: 'Login do Among Us e recursos de conta do UserMods.',
+          ),
+          const SizedBox(height: 17),
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('AMONG US / GOOGLE PLAY', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+                const SizedBox(height: 12),
+                const Row(
+                  children: [
+                    CircleAvatar(backgroundColor: raised, child: Icon(Icons.person_outline, color: paper)),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Conta do jogo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                          SizedBox(height: 4),
+                          Text('Importe o link gerado pela página oficial.', style: TextStyle(color: muted, fontSize: 8)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage())),
+                    icon: const Icon(Icons.login, size: 17),
+                    label: const Text('ABRIR LOGIN DO AMONG US'),
+                    style: FilledButton.styleFrom(backgroundColor: paper, foregroundColor: ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          const SupabaseAccountPanel(),
+          const SizedBox(height: 15),
+          const Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PRÉVIA DE PERFIL', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+                SizedBox(height: 13),
+                Row(
+                  children: [
+                    CircleAvatar(backgroundColor: raised, child: Icon(Icons.person, color: Colors.white)),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text('Seu nome', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                              SizedBox(width: 5),
+                              Icon(Icons.verified, color: Colors.blueAccent, size: 16),
+                            ],
+                          ),
+                          SizedBox(height: 7),
+                          Wrap(
+                            spacing: 5,
+                            children: [
+                              ProfileTag(label: 'CRIADOR'),
+                              ProfileTag(label: 'DUAS CORES'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 10),
+                Text('Prévia visual. Selos e tags reais dependem de um serviço de autorização ativo.', style: TextStyle(color: muted, fontSize: 8, height: 1.5)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Surface(
+            child: Text(
+              'Solicitações CC e sincronização online estão temporariamente indisponíveis enquanto o projeto Supabase estiver pausado.',
+              style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProfileTag extends StatelessWidget {
   final String label;
-  final Color first;
-  final Color second;
-  const ProfileTag({super.key, required this.label, required this.first, required this.second});
+  const ProfileTag({super.key, required this.label});
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: second, border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(6)),
-    child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
-  );
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF666666), Color(0xFF242424)]),
+        border: Border.all(color: Colors.white24),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
+    );
+  }
+}
+
+class SupabaseAccountPanel extends StatelessWidget {
+  const SupabaseAccountPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Surface(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.pause_circle_outline, color: muted, size: 19),
+          SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SERVIÇOS ONLINE PAUSADOS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                SizedBox(height: 5),
+                Text(
+                  'O login comum do UserMods foi removido. Cadastro, login por e-mail e painel CC não fazem chamadas enquanto o backend estiver pausado.',
+                  style: TextStyle(color: muted, fontSize: 8, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -1,32 +1,27 @@
-# Configuração Supabase do UserMods
+# Supabase do UserMods — integração pausada
 
-O UserMods e o site EoUser-BR usam o mesmo projeto Supabase e as mesmas contas Auth. A chave publicável pode ficar no cliente; a segurança depende de RLS e Edge Functions. Nunca coloque a service-role key no APK, site, GitHub ou chat.
+O aplicativo UserMods 2.0 não inicializa nem acessa o Supabase durante a abertura. Isso permite que o app continue iniciando quando o projeto estiver pausado.
 
-## CC compartilhado
+## O que mudou no aplicativo
 
-- cc_requests continua sendo a fila única de solicitações enviada pelo UserMods ou pelo site EoUser-BR.
-- cc_memberships é a autorização oficial compartilhada: approved libera recursos CC; revoked remove o acesso.
-- Usuários autenticados só podem ler sua própria autorização. Somente a função administrativa pode alterar a autorização.
-- A aprovação pelo UserMods ou pelo site atualiza a mesma autorização.
-- O site usa o mesmo e-mail/senha cadastrados no UserMods.
+- Login comum por e-mail e senha removido.
+- Dependência supabase_flutter removida do app.
+- Painel de conta online substituído por um aviso de serviço pausado.
+- Envio de solicitações CC e consulta de cc_memberships desativados no cliente.
+- As migrações e a Edge Function continuam versionadas neste repositório como histórico; não são executadas pelo aplicativo.
 
-## Banco de dados
+## Estado do backend
 
-A migração supabase/migrations/202612140001_cc_memberships.sql cria a tabela de autorização e a função transacional review_cc_request. Ela já foi aplicada ao projeto Supabase hgfegckrukgzrlluoqnp.
+O projeto Supabase associado anteriormente ao UserMods é hgfegckrukgzrlluoqnp. Este arquivo registra a intenção de manter a integração em pausa. Nenhuma alteração de schema, remoção de dados ou restauração do projeto é feita pelo aplicativo.
 
-## Autenticação e proprietário
+O site EoUser-BR que compartilha esse projeto e suas contas Auth também pode ficar indisponível enquanto o mesmo projeto estiver pausado.
 
-1. O app e o site usam Supabase Auth (e-mail/senha).
-2. O proprietário deve ter app_metadata.role = "owner"; nunca use user_metadata para autorização.
-3. A Edge Function review-cc-request verifica o JWT com auth.getUser() e exige o papel owner antes de aprovar, rejeitar ou revogar.
-4. A service-role key permanece somente nos secrets do Supabase.
+## Retomada futura
 
-## Testes
+Antes de reativar login, CC ou sincronização:
+1. Restaurar o projeto e confirmar que está saudável.
+2. Revisar RLS e a Edge Function review-cc-request.
+3. Reintegrar autenticação com o provedor escolhido, sem expor service-role keys.
+4. Testar a leitura e envio de solicitações a partir do app e do site.
 
-- Cadastre ou entre com a mesma conta no UserMods e no site.
-- Envie uma solicitação por qualquer uma das interfaces; ela aparece na mesma fila.
-- Aprovar deve criar/atualizar cc_memberships.status = approved.
-- Revogar deve mudar para revoked.
-- A conta comum só pode ler sua própria solicitação e autorização.
-
-O status de CC é separado do login Among Us/Starlight. A conexão do servidor Impostor e a expulsão automática ainda precisam ser integradas ao processo de criação de sala.
+Não coloque chaves secretas no APK, no código público, em commits ou em mensagens.

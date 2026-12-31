@@ -1,37 +1,32 @@
 # UserMods
 
-UserMods is EoUser's mod library and companion app. Development starts with Android; the project is built with Flutter so a Windows desktop version can be added later.
+UserMods is EoUser's Android companion app for organizing Among Us mod profiles and preparing supported local files.
 
-## First version
+## Version 2.0.0
 
-- Android launcher display name: **UserMods** (the Dart package identifier remains lowercase as required by Flutter)\n- Home screen and app navigation
-- Initial library entries: **OnePlayer** and **Color**
-- File import picker for DLL, ZIP and APK files
-- Optimization settings for the UserMods app
-- GitHub Actions workflow to build a release APK
+- Complete black-and-white interface redesign.
+- VCR OSD Mono is used as the application interface font.
+- Main navigation: Perfis, Mods, Optimizar and Logs.
+- Among Us account flow follows the official Innersloth Google Play account-linking process.
+- Shared account-session links are stored in Android secure storage; the app only reads their expiry metadata and does not claim server-side token validation.
+- Email/password UserMods login removed.
+- Supabase integration disconnected from the app so a paused project does not block startup.
+- CC membership and cloud account operations remain unavailable while the backend is paused.
 
-## Important platform notes
+## Account flow
 
-- A Windows `.dll` cannot be loaded or executed directly by Android. The Android app only records the selected file in its current import list; it does not execute it.
-- APK installation is controlled by Android and requires the user's confirmation and system permissions.
-- Optimization controls in this starter are app-level preferences only. They do not claim to clean other apps' memory, change Android system settings, or guarantee higher game FPS.
-- Actual mod installation and runtime support must be implemented separately for each game, Android version, and mod format.
+Among Us handles platform sign-in through the Google Play profile active on the device. The UserMods account screen opens the official Innersloth account-management page. After choosing **Merge Google Play**, the user shares the resulting link with UserMods. The app accepts links only from accounts.innersloth.com, stores the received link using secure storage, and displays the expiry value if it can be read.
+
+The expiry display is informational. It is not a cryptographic or server-side validation of the Innersloth session. UserMods does not ask for or store a Google password.
+
+## Android and mod-loading limitations
+
+- UserMods opens the official Among Us installation; it does not duplicate the game or silently install another copy.
+- Imported DLLs are stored as files only. They are not executed by the import screen.
+- BepInEx ZIP preparation validates and extracts local files; it does not guarantee that a runtime is compatible with the current game build.
+- Optimization switches are local app preferences and do not promise FPS gains or change Android system settings.
+- Game account state is ultimately controlled by Among Us and the active platform account.
 
 ## Build
 
-The GitHub Actions workflow **Build Android APK** generates the Android platform project, analyzes the Flutter code, builds a release APK, and uploads it as an artifact.
-
-
-## Profile, creator applications and account status
-
-- The profile includes a visual verification badge and two-tone creator-tag preview.
-- The creator application form validates the submitted fields locally. A real submission queue, Google/Starlight authentication, account sessions, and the EoUser Host+ administration panel require a secured backend and credentials; they are not activated by this client-only build.
-- The Friend ID currently prefilled in the form is the owner-provided value `closesense#5474`. This does not itself grant verified or administrator privileges.
-- The verification badge and creator tags are intended to be exclusive to UserMods and must be returned by the trusted UserMods service after account authentication.
-
-## Android limitations and next integrations
-
-- Android does not allow an ordinary app to duplicate another app's private data or silently create a second full installation. Among Us detection and any supported launch/integration need a separate Android implementation; the app must not claim to clone the game until this is technically supported.
-- UserMods can collect its own Flutter/app crash diagnostics. It cannot reliably intercept another app's private crash logs without OS-supported access.
-- The optimization screen currently controls UserMods preferences only. Device-wide or game-level optimization requires specific Android APIs and permissions and must not be represented as a guaranteed FPS boost.
-- Imported DLL files are stored as files only; Windows DLL execution is not supported on Android.
+The GitHub Actions workflow Build Android APK installs Flutter dependencies, analyzes the Dart sources, runs Flutter tests, builds a release APK, and uploads the versioned artifact.

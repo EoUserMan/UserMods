@@ -1,7 +1,7 @@
 name: usermods
 description: A mod library and optimization companion by EoUser.
 publish_to: "none"
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -15,7 +15,7 @@ dependencies:
   path_provider: ^2.1.5
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.2
-  supabase_flutter: ^2.10.0
+  flutter_secure_storage: ^10.3.4
 
 dev_dependencies:
   flutter_test:
@@ -24,3 +24,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: VCR OSD Mono
+      fonts:
+        - asset: assets/fonts/VCR_OSD_MONO_1.001.ttf
