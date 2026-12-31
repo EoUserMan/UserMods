@@ -195,9 +195,9 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF42D9CE);
+    const accent = Colors.white;
     return Scaffold(
-      backgroundColor: const Color(0xFF090D18),
+      backgroundColor: const Color(0xFF050505),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
@@ -208,7 +208,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                 height: 44,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  gradient: const LinearGradient(colors: [Color(0xFF8B6CFF), accent]),
+                  gradient: const LinearGradient(colors: [Color(0xFF666666), accent]),
                 ),
                 child: const Icon(Icons.build_circle_outlined, color: Colors.white),
               ),
@@ -222,7 +222,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
             const SizedBox(height: 24),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(18)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Among Us instalado', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 7),
@@ -239,7 +239,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                     onPressed: gameInstalled ? launchAmongUs : null,
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Abrir jogo'),
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF42D9CE), foregroundColor: const Color(0xFF07151A)),
+                    style: FilledButton.styleFrom(backgroundColor: const Colors.white, foregroundColor: const Colors.black),
                   )),
                 ]),
                 const SizedBox(height: 6),
@@ -250,9 +250,9 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF141B2B),
+                color: const Color(0xFF111111),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF8B6CFF).withValues(alpha: .35)),
+                border: Border.all(color: const Color(0xFF666666).withValues(alpha: .35)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Preparar pacote BepInEx', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -271,7 +271,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                         : const Icon(Icons.folder_zip_outlined),
                     label: Text(busy ? 'Preparando com segurança...' : 'Selecionar ZIP do BepInEx'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B6CFF),
+                      backgroundColor: const Color(0xFF666666),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -403,10 +403,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(15)),
+    decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(15)),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(success ? Icons.check_circle : busy ? Icons.sync : Icons.info_outline,
-        color: success ? const Color(0xFF42D9CE) : Colors.white54, size: 20),
+        color: success ? const Colors.white : Colors.white54, size: 20),
       const SizedBox(width: 10),
       Expanded(child: Text(status, style: const TextStyle(fontSize: 12, height: 1.4, color: Colors.white70))),
     ]),
@@ -421,7 +421,7 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(13)),
+    decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(13)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w700)),
       const SizedBox(height: 5),

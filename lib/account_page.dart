@@ -119,7 +119,7 @@ class _AccountPageState extends State<AccountPage> {
     final cleaned = value.trim();
     final uri = Uri.tryParse(cleaned);
     if (uri == null ||
-        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.scheme != 'https' ||
         uri.host.toLowerCase() != 'accounts.innersloth.com') {
       if (mounted) setState(() => _message = 'Link recusado. Compartilhe somente o resultado de accounts.innersloth.com.');
       return;
