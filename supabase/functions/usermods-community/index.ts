@@ -543,7 +543,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = String(body.action ?? "");
-  if (!/^(state|room\\/(open|close)|queue\\/(join|leave|confirm|next)|chat\\/(send|report)|reports\\/review|moderation\\/(delete|mute|kick|ban)|moderators)$/.test(action)) {
+  if (!/^(state|room\/(open|close)|queue\/(join|leave|confirm|next)|chat\/(send|report)|reports\/review|moderation\/(delete|mute|kick|ban)|moderators)$/.test(action)) {
     return json({ error: "Ação desconhecida." }, 404);
   }
 
