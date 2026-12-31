@@ -19,6 +19,7 @@ import android.view.InputDevice
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import dev.allofus.fusioncore.BootstrapActivity
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.eouser.usermods/among"
@@ -70,6 +71,32 @@ class MainActivity : FlutterActivity() {
                             }
                         } catch (error: Exception) {
                             result.error("GAME_LAUNCH_FAILED", error.message, null)
+                        }
+                    }
+                    "launchWithMods" -> {
+                        try {
+                            val args = call.arguments as? Map<*, *>
+                            val selectedMods = (args?.get("selectedMods") as? List<*>)
+                                ?.mapNotNull { it?.toString()?.takeIf { value -> value.isNotBlank() } }
+                                ?: emptyList()
+                            val importedDllPaths = (args?.get("importedDllPaths") as? List<*>)
+                                ?.mapNotNull { it?.toString()?.takeIf { value -> value.isNotBlank() } }
+                                ?: emptyList()
+                            val runtimeIntent = Intent(this, BootstrapActivity::class.java).apply {
+                                putExtra(BootstrapActivity.EXTRA_TARGET_PACKAGE, amongUsPackage)
+                                putStringArrayListExtra(
+                                    BootstrapActivity.EXTRA_SELECTED_MODS,
+                                    ArrayList(selectedMods)
+                                )
+                                putStringArrayListExtra(
+                                    BootstrapActivity.EXTRA_IMPORTED_DLL_PATHS,
+                                    ArrayList(importedDllPaths)
+                                )
+                            }
+                            startActivity(runtimeIntent)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("GAME_RUNTIME_LAUNCH_FAILED", error.message, null)
                         }
                     }
                     "consumeSharedLink" -> {
