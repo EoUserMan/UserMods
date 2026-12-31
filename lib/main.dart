@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_account_service.dart';
-import 'friend_code_page.dart';
 import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'panel_page.dart';
@@ -119,7 +118,6 @@ class UserModsShell extends StatefulWidget {
 }
 class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserver {
   int _tab = 0;
-  bool _openingGame = false;
   bool _handlingLoginCallback = false;
   static const List<Widget> _pages = [
     UserModsPanelPage(), ProfilesPage(), ModsPage(), CommunityPage(), OptimizationPage(), LogsPage()
@@ -156,56 +154,6 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
 
-  Future<void> _playGame() async {
-    if (_openingGame) return;
-    setState(() => _openingGame = true);
-    try {
-      if (!await GameAccountService.inspectGame()) {
-        throw const FormatException('Instale o Among Us antes de jogar.');
-      }
-
-      final login = await GameAccountService.load();
-      if (login == null || !login.isValid) {
-        await GameAccountService.markPlayAfterLogin();
-        final remembered = login?.subject ??
-            await GameAccountService.rememberedSubject();
-        await GameAccountService.openLogin(loginHint: remembered);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Faça login no site oficial e toque em “Usar este login” para continuar.'),
-            ),
-          );
-        }
-        return;
-      }
-
-      if (await GameAccountService.linkedFriendCode() == null) {
-        final linked = await Navigator.of(context).push<bool>(
-          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
-        );
-        if (!mounted) return;
-        if (linked != true) return;
-      }
-
-      await GameAccountService.launchGame();
-    } on PlatformException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message ?? 'Não foi possível iniciar o login.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _openingGame = false);
-    }
-  }
-
   Future<void> _consumeGameLoginCallback() async {
     if (_handlingLoginCallback) return;
     _handlingLoginCallback = true;
@@ -217,24 +165,12 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
       if (mounted) {
         final displayName = account.name.isEmpty ? 'conta Google' : account.name;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Login oficial confirmado: $displayName.')),
-        );
-      }
-
-      if (await GameAccountService.linkedFriendCode() == null && mounted) {
-        await Navigator.of(context).push<bool>(
-          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+          SnackBar(content: Text('Login recebido da Innersloth: $displayName.')),
         );
       }
 
       if (await GameAccountService.consumePlayAfterLogin()) {
-        if (await GameAccountService.linkedFriendCode() != null) {
-          await GameAccountService.launchGame();
-        } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Vincule seu Friend Code para continuar.')),
-          );
-        }
+        await GameAccountService.launchGame();
       }
     } catch (error) {
       if (mounted) {
@@ -253,9 +189,15 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
       Padding(
         padding: const EdgeInsets.fromLTRB(17, 13, 13, 14),
         child: Row(children: [
-          Container(width: 43, height: 43,
-            decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.extension_rounded, color: ink, size: 24)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'assets/images/usermods_icon.webp',
+              width: 43,
+              height: 43,
+              fit: BoxFit.cover,
+            ),
+          ),
           const SizedBox(width: 11),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('USERMODS', style: TextStyle(fontSize: 16, height: 1, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
@@ -264,28 +206,13 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
           ])),
           Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
             decoration: BoxDecoration(color: panel, border: Border.all(color: line), borderRadius: BorderRadius.circular(7)),
-            child: const Text('2.4', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
+            child: const Text('2.5.1', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
           const SizedBox(width: 5),
           IconButton(tooltip: 'Configurações', onPressed: _openSettings,
             style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
             icon: const Icon(Icons.settings_outlined, size: 20)),
           const SizedBox(width: 4),
-          const SizedBox(width: 5),
-          FilledButton.icon(
-            onPressed: _openingGame ? null : _playGame,
-            icon: _openingGame
-                ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.play_arrow_rounded, size: 17),
-            label: Text(_openingGame ? '...' : 'JOGAR'),
-            style: FilledButton.styleFrom(
-              backgroundColor: paper,
-              foregroundColor: ink,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-            ),
-          ),
         ]),
       ),
       Container(
@@ -306,8 +233,21 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
           ])),
           Container(width: 42, height: 42,
             decoration: BoxDecoration(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12)),
-            child: Icon([Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.groups_rounded, Icons.speed_rounded, Icons.terminal_rounded][_tab],
-              color: paper, size: 22)),
+            child: _tab == 2
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/images/usermods_icon.webp',
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : Icon(
+                    [Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.groups_rounded, Icons.speed_rounded, Icons.terminal_rounded][_tab],
+                    color: paper,
+                    size: 22,
+                  )),
         ]),
       ),
       Expanded(child: IndexedStack(index: _tab, children: _pages)),
@@ -319,10 +259,14 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
         elevation: 0, selectedIndex: _tab,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: const [
+        destinations: [
           NavigationDestination(icon: Icon(Icons.tune_outlined, size: 19), selectedIcon: Icon(Icons.tune_rounded, size: 19), label: 'Painel'),
           NavigationDestination(icon: Icon(Icons.folder_open_outlined, size: 19), selectedIcon: Icon(Icons.folder_rounded, size: 19), label: 'Perfis'),
-          NavigationDestination(icon: Icon(Icons.extension_outlined, size: 19), selectedIcon: Icon(Icons.extension_rounded, size: 19), label: 'Mods'),
+          NavigationDestination(
+            icon: Image.asset('assets/images/usermods_icon.webp', width: 23, height: 23, fit: BoxFit.cover),
+            selectedIcon: Image.asset('assets/images/usermods_icon.webp', width: 23, height: 23, fit: BoxFit.cover),
+            label: 'Mods',
+          ),
           NavigationDestination(icon: Icon(Icons.groups_outlined, size: 19), selectedIcon: Icon(Icons.groups_rounded, size: 19), label: 'Jogar'),
           NavigationDestination(icon: Icon(Icons.speed_outlined, size: 19), selectedIcon: Icon(Icons.speed_rounded, size: 19), label: 'Optimizar'),
           NavigationDestination(icon: Icon(Icons.terminal_outlined, size: 19), selectedIcon: Icon(Icons.terminal_rounded, size: 19), label: 'Logs'),
