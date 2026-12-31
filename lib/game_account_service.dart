@@ -99,8 +99,10 @@ class GameAccountService {
         'Entre primeiro pelo login oficial da Innersloth.',
       );
     }
+
     final cleanCode = friendCode.trim();
     if (!RegExp(r'^[^#\s]{1,32}#[0-9]{4,8}
+  static Future<void> openLogin({String? loginHint}) async {
     final opened = await _bridge.invokeMethod<bool>('openGameLogin', {
       'loginHint': loginHint,
     }) ?? false;
@@ -321,6 +323,7 @@ class GameAccountService {
         'O servidor não retornou a identidade vinculada.',
       );
     }
+
     final linkedCode = profile['friendCode']?.toString() ?? cleanCode;
     final role = profile['role']?.toString() ?? 'user';
     await _secure.write(key: _friendCodeKey, value: linkedCode);
@@ -551,9 +554,6 @@ class GameAccountService {
   static Future<void> forgetLocalLogin() async {
     await _secure.delete(key: _tokenKey);
     await _secure.delete(key: _expiryKey);
-    await _secure.delete(key: _friendCodeKey);
-    await _secure.delete(key: _friendCodeSubjectKey);
-    await _secure.delete(key: _roleKey);
     // Mantém o subject e o nome para que o próximo login retorne à mesma conta.
   }
 }
