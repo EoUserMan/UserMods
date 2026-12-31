@@ -16,6 +16,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Restore VCR OSD Mono font asset
+        run: |
+          set -euo pipefail
+          mkdir -p assets/fonts
+          gzip -dc assets/fonts/VCR_OSD_MONO_1.001.ttf.gz > assets/fonts/VCR_OSD_MONO_1.001.ttf
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
