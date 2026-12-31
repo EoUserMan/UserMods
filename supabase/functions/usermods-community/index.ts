@@ -241,7 +241,9 @@ async function state(db: any, account: Account) {
       reason: row.reason,
       createdAt: row.created_at,
     })),
-    reports: reportRows ?? [],
+    reports: room.owner_sub === account.google_sub || !!myModerator
+      ? reportRows ?? []
+      : [],
   };
 }
 
