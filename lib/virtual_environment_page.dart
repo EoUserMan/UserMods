@@ -3,16 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'game_account_service.dart';
-import 'friend_code_page.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
   final List<String> selectedMods;
+  final List<String> importedDllPaths;
 
   const VirtualEnvironmentPage({
     super.key,
     this.profileName = 'Perfil',
     this.selectedMods = const [],
+    this.importedDllPaths = const [],
   });
 
   @override
@@ -77,27 +78,44 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
 
       final login = await GameAccountService.load();
       if (login == null || !login.isValid) {
-        await GameAccountService.markPlayAfterLogin();
-        final remembered = login?.subject ??
-            await GameAccountService.rememberedSubject();
-        await GameAccountService.openLogin(loginHint: remembered);
-        if (!mounted) return;
-        setState(() {
-          _status = 'Aguardando confirmação do login oficial da Innersloth...';
-          _error = 'Depois de entrar no site, toque em “Usar este login” na barra do navegador. O UserMods voltará e abrirá o jogo.';
-        });
-        return;
-      }
-
-      if (await GameAccountService.linkedFriendCode() == null) {
-        final linked = await Navigator.of(context).push<bool>(
-          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('LOGIN OPCIONAL'),
+            content: const Text(
+              'Você pode entrar com sua conta Google para vincular o Friend Code e usar a Comunidade, ou iniciar o Among Us sem conta.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'guest'),
+                child: const Text('JOGAR SEM CONTA'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'google'),
+                child: const Text('ENTRAR COM GOOGLE'),
+              ),
+            ],
+          ),
         );
-        if (!mounted || linked != true) return;
+        if (!mounted || choice == null) return;
+        if (choice == 'google') {
+          await GameAccountService.markPlayAfterLogin();
+          final remembered = await GameAccountService.rememberedSubject();
+          await GameAccountService.openLogin(loginHint: remembered);
+          if (!mounted) return;
+          setState(() {
+            _status = 'Aguardando retorno do login oficial da Innersloth...';
+            _error = 'Ao concluir, use o botão “Usar este login” na barra do navegador. O UserMods voltará e abrirá o jogo.';
+          });
+          return;
+        }
+        // O modo convidado inicia o jogo sem armazenar nem inventar identidade.
       }
 
       setState(() {
-        _status = 'Login e Friend Code confirmados. Solicitando abertura do Among Us...';
+        _status = login != null && login.isValid
+            ? 'Login disponível. Solicitando abertura do Among Us...'
+            : 'Modo convidado. Solicitando abertura do Among Us...';
       });
 
       await GameAccountService.launchGame();
@@ -190,7 +208,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                     ),
                     const Spacer(),
                     const Text(
-                      'TESTE DE ABERTURA DO JOGO ORIGINAL',
+                      'INICIALIZAÇÃO DO PERFIL',
                       style: TextStyle(
                         color: Colors.white38,
                         fontSize: 8,
@@ -278,7 +296,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
                           : Icons.play_arrow_rounded),
                       label: Text(_starting
                           ? 'Verificando...'
-                          : 'Testar abertura do Among Us'),
+                          : 'JOGAR COM ESTE PERFIL'),
                       style: FilledButton.styleFrom(
                         backgroundColor: white,
                         foregroundColor: Colors.black,
