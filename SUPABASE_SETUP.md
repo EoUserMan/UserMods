@@ -17,7 +17,7 @@ A função `link-game-account` utiliza a tabela `usermods_game_accounts`. A chav
 
 ## Proprietário
 
-O Friend Code configurado no servidor é `closesense#5474`. A primeira conta Google que vincular esse código recebe o papel `owner`; o índice único impede um segundo vínculo do mesmo Friend Code.
+O Friend Code configurado no servidor é `closesense#5474`. A primeira conta Google que vincular esse código recebe o papel `owner`. O registro singleton `usermods_owner_claim` fixa permanentemente o `sub` Google dessa conta, mesmo que o Friend Code seja alterado depois; uma segunda conta não pode assumir o cargo.
 
 **Importante:** Friend Code não é segredo. Faça a primeira vinculação com a conta Google do proprietário antes de distribuir o APK. O registro legado de `eouser_site_identities` não contém um vínculo Google/email confirmado que permita migrar automaticamente a propriedade.
 
