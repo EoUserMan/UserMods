@@ -61,10 +61,14 @@ async function isStaff(db: any, sub: string, ownerSub: string): Promise<boolean>
 
 async function accountByFriendCode(db: any, friendCode: string): Promise<Account | null> {
   if (!/^[^#\s]{1,32}#[0-9]{4,8}$/.test(friendCode)) return null;
+  const pattern = friendCode
+    .replaceAll("\\", "\\\\")
+    .replaceAll("%", "\\%")
+    .replaceAll("_", "\\_");
   const { data, error } = await db
     .from("usermods_game_accounts")
     .select("google_sub,friend_code,display_name,role")
-    .ilike("friend_code", friendCode)
+    .ilike("friend_code", pattern)
     .maybeSingle();
   if (error) throw error;
   return data as Account | null;
