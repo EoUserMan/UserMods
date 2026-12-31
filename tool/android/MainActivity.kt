@@ -306,9 +306,14 @@ class MainActivity : FlutterActivity() {
         if (!loginRequestActive()) return null
         val uri = Uri.parse(value)
         val mergeError = uri.path == "/merge-error"
+        val queryHasToken = listOf("token", "id_token", "google_id_token")
+            .any { !uri.getQueryParameter(it).isNullOrBlank() }
+        val fragmentParams = Uri.parse("https://callback.invalid/?${uri.fragment}")
+        val fragmentHasToken = listOf("token", "id_token", "google_id_token")
+            .any { !fragmentParams.getQueryParameter(it).isNullOrBlank() }
         if (uri.scheme != "https" ||
             uri.host?.lowercase() != "accounts.innersloth.com" ||
-            (!mergeError && uri.getQueryParameter("token").isNullOrBlank())
+            (!mergeError && !queryHasToken && !fragmentHasToken)
         ) {
             return null
         }
