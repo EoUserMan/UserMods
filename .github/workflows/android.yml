@@ -223,11 +223,26 @@ jobs:
         run: |
           set -euo pipefail
           api_key="sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU"
+          invalid_token="$(python3 - <<'PY'
+          import base64, json
+          encode = lambda value: base64.urlsafe_b64encode(
+              json.dumps(value, separators=(",", ":")).encode()
+          ).decode().rstrip("=")
+          header = {"alg": "RS256", "kid": "invalid-smoke-test-kid", "typ": "JWT"}
+          payload = {
+              "iss": "https://accounts.google.com",
+              "aud": "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com",
+              "sub": "usermods-invalid-smoke-test",
+              "exp": 4102444800,
+          }
+          print(encode(header) + "." + encode(payload) + ".not-a-real-signature")
+          PY
+          )"
           for function_name in link-game-account usermods-community; do
             status="$(curl --silent --show-error --max-time 20 -o /tmp/usermods-edge-response.json -w '%{http_code}' \
               -X POST "https://esbykzqgrdfpivanbzui.supabase.co/functions/v1/$function_name" \
               -H "apikey: $api_key" \
-              -H 'Authorization: Bearer invalid-smoke-test-token' \
+              -H "Authorization: Bearer $invalid_token" \
               -H 'Content-Type: application/json' \
               --data '{}')"
             if [ "$status" != "401" ]; then
