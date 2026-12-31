@@ -73,6 +73,54 @@ class MainActivity : FlutterActivity() {
                             result.error("GAME_LAUNCH_FAILED", error.message, null)
                         }
                     }
+                    "installRegion" -> {
+                        try {
+                            val args = call.arguments as? Map<*, *>
+                            val regionName = args?.get("name")?.toString()?.trim().orEmpty()
+                            val rawServerUrl = args?.get("serverUrl")?.toString()?.trim().orEmpty()
+                            val port = (args?.get("port") as? Number)?.toInt() ?: 443
+                            val serverUri = Uri.parse(
+                                if (rawServerUrl.startsWith("https://", ignoreCase = true)) rawServerUrl
+                                else "https://$rawServerUrl"
+                            )
+                            if (regionName.isBlank() || regionName.length > 48 ||
+                                serverUri.scheme != "https" || serverUri.host.isNullOrBlank() ||
+                                serverUri.userInfo != null || serverUri.query != null ||
+                                serverUri.fragment != null || port !in 1..65535
+                            ) {
+                                result.error(
+                                    "INVALID_REGION",
+                                    "Informe um nome e um endereço HTTPS válido. Para Among Us mobile, use HTTPS.",
+                                    null
+                                )
+                            } else {
+                                val regionLink = Uri.Builder()
+                                    .scheme("amongus")
+                                    .authority("init")
+                                    .appendQueryParameter("servername", regionName)
+                                    .appendQueryParameter("serverport", port.toString())
+                                    .appendQueryParameter("serverip", serverUri.toString().trimEnd('/'))
+                                    .appendQueryParameter("usedtls", "false")
+                                    .build()
+                                val gameIntent = Intent(Intent.ACTION_VIEW, regionLink).apply {
+                                    setPackage(amongUsPackage)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                if (gameIntent.resolveActivity(packageManager) == null) {
+                                    result.error(
+                                        "AMONG_US_REGION_LINK_UNAVAILABLE",
+                                        "Esta instalação do Among Us não registrou o link de regiões.",
+                                        null
+                                    )
+                                } else {
+                                    startActivity(gameIntent)
+                                    result.success(true)
+                                }
+                            }
+                        } catch (error: Exception) {
+                            result.error("REGION_INSTALL_FAILED", error.message, null)
+                        }
+                    }
                     "launchWithMods" -> {
                         try {
                             val args = call.arguments as? Map<*, *>
