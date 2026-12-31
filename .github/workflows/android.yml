@@ -145,7 +145,7 @@ jobs:
                   1,
               )
           else:
-              queries = re.search(r'<queries\\b[^>]*>[\\s\\S]*?</queries>', source)
+              queries = re.search(r'<queries\b[^>]*>[\s\S]*?</queries>', source)
               if queries:
                   block = queries.group(0)
                   if 'com.innersloth.spacemafia' not in block:
