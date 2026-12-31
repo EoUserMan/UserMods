@@ -2,7 +2,6 @@ package com.eouser.usermods
 
 import android.Manifest
 import android.content.Intent
-import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -235,6 +234,9 @@ class MainActivity : FlutterActivity() {
 
         val customTab = Intent(Intent.ACTION_VIEW, authUri)
             .addCategory(Intent.CATEGORY_BROWSABLE)
+        customTab.putExtras(Bundle().apply {
+            putBinder("android.support.customtabs.extra.SESSION", null)
+        })
         val button = Bundle().apply {
             putString(
                 "android.support.customtabs.customaction.DESCRIPTION",
