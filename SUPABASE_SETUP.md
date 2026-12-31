@@ -1,29 +1,25 @@
-# Supabase do UserMods — cliente desconectado
+# Autenticação do UserMods
 
-A versão 2.1.0 do aplicativo UserMods não inicializa o cliente Supabase e não envia solicitações de autenticação, cadastro, CC ou sincronização. O aplicativo pode abrir sem depender da disponibilidade do backend.
+O UserMods não possui cadastro nem conta própria. A identidade usada para jogar é a conta Google vinculada ao Among Us pelo site oficial da Innersloth.
 
-## O que foi desativado no aplicativo
+## Login oficial do Among Us
 
-- Login UserMods por e-mail e senha.
-- Cadastro e sessão de conta do UserMods.
-- Painel de conta online e operações de associação CC.
-- Chamadas de leitura ou escrita no backend.
-- Captura/armazenamento de links de sessão do jogo.
+1. Ao tocar em **JOGAR** sem uma sessão válida, o app abre o fluxo Google usado por `accounts.innersloth.com`.
+2. O navegador exibe a ação **Usar este login** na barra do Custom Tab. Ao tocá-la, o navegador devolve o endereço oficial diretamente ao UserMods.
+3. O app valida o domínio e consulta o endpoint de validação do Google para confirmar o ID token, o público e a expiração.
+4. O token e os dados mínimos da conta ficam no armazenamento seguro local do Android.
+5. Enquanto a sessão estiver válida, **JOGAR** abre o Among Us. Quando expirar, o botão abre o login novamente, indica a conta Google anterior por `login_hint` e, após a confirmação, retoma a abertura do jogo.
 
-Os perfis, preferências, arquivos importados e logs locais continuam sendo armazenados no aparelho.
+O login não solicita a senha Google dentro do UserMods. O app não recebe a senha.
 
-## Recursos preservados para o futuro
+## Limite da integração atual
 
-As migrações e Edge Functions em \`supabase/\` permanecem versionadas como histórico. Elas não são implantadas nem executadas pelo aplicativo.
+Esta implementação cobre o fluxo do site, o retorno ao app, a validação da sessão e a renovação antes de abrir o jogo. Ela ainda não injeta o ID token no processo do Among Us: o repositório atual não contém o bootstrap/runtime Android nem um plugin equivalente ao `CriCriConta.dll` que entrega a credencial ao jogo. Portanto, não se deve considerar o login Google dentro do jogo concluído apenas porque o site confirmou a conta.
 
-O ID de projeto anteriormente documentado para o backend UserMods é \`hgfegckrukgzrlluoqnp\`. O estado remoto deve ser conferido no painel Supabase: a desconexão do cliente neste repositório não pausa, apaga ou altera o projeto remoto.
+O Friend Code também ainda não é lido automaticamente pelo jogo nem enviado ao Supabase. Para isso será necessário um plugin/runtime dentro do processo do Among Us que exponha o Friend Code após a autenticação. O app não pede que o usuário digite esse código.
 
-## Retomada futura
+## Supabase
 
-Antes de reativar login, CC ou sincronização:
-1. Restaurar o projeto e confirmar que está saudável.
-2. Revisar RLS e a Edge Function \`review-cc-request\`.
-3. Integrar um provedor de autenticação sem expor chaves secretas no APK.
-4. Testar operações do app e do site que compartilham o backend.
+O login Google do Among Us não é uma conta UserMods nem substitui a autenticação do backend. O cliente Supabase continua desconectado nesta versão; nenhuma chave `service_role` é colocada no APK. Depois que o runtime fornecer o Friend Code, a vinculação poderá ser feita por uma operação protegida no backend, mantendo as políticas RLS e a unicidade do Friend Code.
 
-Nunca coloque \`service_role\` ou chaves secretas no APK, em código público ou em commits.
+As migrações e Edge Functions em `supabase/` permanecem versionadas no repositório. Não são apagadas por esta implementação.
