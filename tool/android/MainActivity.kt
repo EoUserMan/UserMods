@@ -2,6 +2,10 @@ package com.eouser.usermods
 
 import android.Manifest
 import android.content.Intent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.InputDevice
@@ -84,7 +88,7 @@ class MainActivity : FlutterActivity() {
                                 val args = call.arguments as? Map<*, *>
                                 val title = args?.get("title")?.toString()?.take(80) ?: "UserMods"
                                 val body = args?.get("body")?.toString()?.take(220) ?: "Há uma novidade no UserMods."
-                                val notificationId = (args?.get("id"] as? Number)?.toInt() ?: 7311)
+                                val notificationId = (args?.get("id") as? Number)?.toInt() ?: 7311)
                                 val channelId = "usermods_community"
                                 val manager = getSystemService(NotificationManager::class.java)
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
