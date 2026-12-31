@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Friend Code inválido. Use o formato Nome#1234." }, 422);
   }
 
-  const displayName = String(body.displayName ?? claims.name ?? "").trim().slice(0, 120);
+  const displayName = String(claims.name || friendCode.split("#")[0]).trim().slice(0, 120);
   const normalized = normalizedFriendCode(friendCode);
   const isOwnerCode = normalized === normalizedFriendCode(OWNER_FRIEND_CODE);
 
@@ -40,12 +40,71 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Não foi possível consultar sua conta no Supabase." }, 500);
     }
 
-    let role: "owner" | "user" = existing?.role === "owner" ? "owner" : "user";
+    const { data: ownerClaim, error: ownerClaimReadError } = await supabase
+      .from("usermods_owner_claim")
+      .select("google_sub")
+      .eq("id", true)
+      .maybeSingle();
 
-    // The owner Friend Code is claimed once on the server. The first Google account
-    // that links it becomes the owner; the unique index prevents another account
-    // from claiming the same Friend Code afterward.
-    if (isOwnerCode) role = "owner";
+    if (ownerClaimReadError) {
+      console.error("Owner claim lookup failed:", ownerClaimReadError.message);
+      return json({ error: "Não foi possível consultar o proprietário." }, 500);
+    }
+
+    let ownerGoogleSub: string | null = ownerClaim?.google_sub ?? null;
+
+    // The owner slot is permanent and tied to one Google subject. If the owner
+    // changes their Friend Code, another account still cannot claim the owner role.
+    if (isOwnerCode || (existing?.role === "owner" && ownerGoogleSub == null)) {
+      if (ownerGoogleSub != null && ownerGoogleSub !== claims.sub) {
+        return json({ error: "O Friend Code de proprietário já foi vinculado a outra conta Google." }, 409);
+      }
+
+      if (ownerGoogleSub == null) {
+        const escapedCode = friendCode.replace(/[\\%_]/g, "\\$&");
+        const { data: friendCodeOwner, error: friendCodeOwnerError } = await supabase
+          .from("usermods_game_accounts")
+          .select("google_sub")
+          .ilike("friend_code", escapedCode)
+          .maybeSingle();
+
+        if (friendCodeOwnerError) {
+          console.error("Owner Friend Code lookup failed:", friendCodeOwnerError.message);
+          return json({ error: "Não foi possível verificar o Friend Code de proprietário." }, 500);
+        }
+        if (friendCodeOwner && friendCodeOwner.google_sub !== claims.sub) {
+          return json({ error: "Esse Friend Code já está vinculado a outra conta." }, 409);
+        }
+
+        const { error: claimInsertError } = await supabase
+          .from("usermods_owner_claim")
+          .insert({ id: true, google_sub: claims.sub });
+
+        if (claimInsertError) {
+          if (claimInsertError.code === "23505") {
+            const { data: racedClaim } = await supabase
+              .from("usermods_owner_claim")
+              .select("google_sub")
+              .eq("id", true)
+              .maybeSingle();
+            if (racedClaim?.google_sub !== claims.sub) {
+              return json({ error: "O Friend Code de proprietário já foi vinculado a outra conta Google." }, 409);
+            }
+            ownerGoogleSub = claims.sub;
+          } else {
+            console.error("Owner claim insert failed:", claimInsertError.message);
+            return json({ error: "Não foi possível registrar o proprietário." }, 500);
+          }
+        } else {
+          ownerGoogleSub = claims.sub;
+        }
+      }
+    }
+
+    const role: "owner" | "user" =
+      existing?.role === "owner" || ownerGoogleSub === claims.sub
+        ? "owner"
+        : "user";
 
     if (existing) {
       const { error } = await supabase
