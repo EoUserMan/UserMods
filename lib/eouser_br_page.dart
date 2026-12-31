@@ -94,7 +94,7 @@ class _EoUserBrPageState extends State<EoUserBrPage> {
     try {
       final shared = await _bridge.invokeMethod<String>('consumeSharedLink');
       if (shared == null || shared.trim().isEmpty) return;
-      final match = RegExp(r'https?://[^\\s<>"]+').firstMatch(shared.trim());
+      final match = RegExp(r'https?://[^\s<>"]+').firstMatch(shared.trim());
       final candidate = match?.group(0) ?? shared.trim();
       final uri = Uri.tryParse(candidate);
       final ticket = uri?.queryParameters['t'];
