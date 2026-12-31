@@ -460,10 +460,43 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
     final audit = (_state?['audit'] as List?) ?? const [];
     final reports = (_state?['reports'] as List?) ?? const [];
     return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('HISTÓRICO DE MODERAÇÃO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 7), Text('${reports.length} denúncia(s) · ${audit.length} ação(ões)', style: const TextStyle(color: _muted, fontSize: 8)),
-      ...audit.take(8).map((item) => Padding(padding: const EdgeInsets.only(top: 5),
-        child: Text('${item['action']} · ${item['targetFriendCode']} · ${item['reason']}', style: const TextStyle(color: _muted, fontSize: 7)))),
+      const Text('DENÚNCIAS E HISTÓRICO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 7),
+      Text('${reports.length} denúncia(s) pendente(s) · ${audit.length} ação(ões)', style: const TextStyle(color: _muted, fontSize: 8)),
+      if (reports.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const Text('DENÚNCIAS PENDENTES', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800)),
+        ...reports.take(8).whereType<Map>().map((raw) {
+          final report = Map<String, dynamic>.from(raw);
+          final reportId = report['id']?.toString() ?? '';
+          final reason = report['reason']?.toString() ?? 'Sem descrição';
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Expanded(child: Text(reason, style: const TextStyle(color: _muted, fontSize: 8))),
+              IconButton(
+                tooltip: 'Marcar denúncia como revisada',
+                visualDensity: VisualDensity.compact,
+                onPressed: _busy || reportId.isEmpty
+                    ? null
+                    : () => _action('/community/reports/review', body: {'reportId': reportId}),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 17),
+              ),
+            ]),
+          );
+        }),
+      ],
+      if (audit.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const Text('AÇÕES RECENTES', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800)),
+        ...audit.take(8).map((item) => Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            '${item['action']} · ${item['targetFriendCode']} · ${item['reason']}',
+            style: const TextStyle(color: _muted, fontSize: 7),
+          ),
+        )),
+      ],
     ]));
   }
 }
