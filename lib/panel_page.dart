@@ -38,6 +38,7 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
   String get _inputStatus {
     if (_keyboardMode == 'Desligado') return 'Modo desativado pela preferência';
     if (_keyboardMode == 'Ligado') return 'Modo solicitado manualmente';
+    if (!_autoDetect) return 'Detecção automática pausada nas configurações';
     if (_hasKeyboard || _hasMouse) {
       final devices = <String>[
         if (_hasKeyboard) 'teclado',
@@ -52,7 +53,6 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
   void initState() {
     super.initState();
     _load();
-    _detectInputDevices();
   }
 
   Future<void> _load() async {
@@ -74,6 +74,7 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
       } catch (_) {}
     }
     if (mounted) setState(() => _loading = false);
+    if (_autoDetect) _detectInputDevices();
   }
 
   Future<void> _save() async {
@@ -279,7 +280,11 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
                 ButtonSegment(value: 'Desligado', label: Text('Desligado')),
               ],
               selected: {_keyboardMode},
-              onSelectionChanged: (values) => _update(() => _keyboardMode = values.first),
+              onSelectionChanged: (values) async {
+                final mode = values.first;
+                await _update(() => _keyboardMode = mode);
+                if (mode == 'Automático' && _autoDetect) _detectInputDevices();
+              },
             ),
             const SizedBox(height: 10),
             Container(
