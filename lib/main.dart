@@ -12,6 +12,7 @@ import 'account_page.dart';
 import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'panel_page.dart';
+import 'community_page.dart';
 import 'settings_page.dart';
 
 const Color ink = Color(0xFF050505);
@@ -118,15 +119,16 @@ class UserModsShell extends StatefulWidget {
 class _UserModsShellState extends State<UserModsShell> {
   int _tab = 0;
   static const List<Widget> _pages = [
-    UserModsPanelPage(), ProfilesPage(), ModsPage(), OptimizationPage(), LogsPage()
+    UserModsPanelPage(), ProfilesPage(), ModsPage(), CommunityPage(), OptimizationPage(), LogsPage()
   ];
   static const _titles = [
-    'Painel UserMods', 'Perfis', 'Biblioteca de mods', 'Optimizar', 'Logs'
+    'Painel UserMods', 'Perfis', 'Biblioteca de mods', 'Jogar comigo', 'Optimizar', 'Logs'
   ];
   static const _subtitles = [
     'Controles de jogo, periféricos e interface.',
     'Seus ambientes e configurações salvos.',
     'Arquivos locais e ferramentas disponíveis.',
+    'Fila, chat e salas da comunidade EoUser-BR.',
     'Preferências de desempenho do UserMods.',
     'Diagnóstico e atividade do aplicativo.',
   ];
@@ -183,7 +185,7 @@ class _UserModsShellState extends State<UserModsShell> {
           ])),
           Container(width: 42, height: 42,
             decoration: BoxDecoration(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12)),
-            child: Icon([Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.speed_rounded, Icons.terminal_rounded][_tab],
+            child: Icon([Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.groups_rounded, Icons.speed_rounded, Icons.terminal_rounded][_tab],
               color: paper, size: 22)),
         ]),
       ),
@@ -200,6 +202,7 @@ class _UserModsShellState extends State<UserModsShell> {
           NavigationDestination(icon: Icon(Icons.tune_outlined, size: 19), selectedIcon: Icon(Icons.tune_rounded, size: 19), label: 'Painel'),
           NavigationDestination(icon: Icon(Icons.folder_open_outlined, size: 19), selectedIcon: Icon(Icons.folder_rounded, size: 19), label: 'Perfis'),
           NavigationDestination(icon: Icon(Icons.extension_outlined, size: 19), selectedIcon: Icon(Icons.extension_rounded, size: 19), label: 'Mods'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined, size: 19), selectedIcon: Icon(Icons.groups_rounded, size: 19), label: 'Jogar'),
           NavigationDestination(icon: Icon(Icons.speed_outlined, size: 19), selectedIcon: Icon(Icons.speed_rounded, size: 19), label: 'Optimizar'),
           NavigationDestination(icon: Icon(Icons.terminal_outlined, size: 19), selectedIcon: Icon(Icons.terminal_rounded, size: 19), label: 'Logs'),
         ],
