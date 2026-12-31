@@ -2,6 +2,13 @@ package com.eouser.usermods
 
 import android.Manifest
 import android.content.Intent
+import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.net.Uri
+import android.os.Bundle
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,12 +24,18 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.eouser.usermods/among"
     private val amongUsPackage = "com.innersloth.spacemafia"
     private val notificationRequestCode = 4201
+    private val googleClientId = "229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com"
+    private val loginAction = "com.eouser.usermods.USE_AMONG_US_LOGIN"
+    private val loginPrefs = "usermods_among_login"
+    private val loginRequestedAtKey = "requested_at"
     private var pendingSharedText: String? = null
+    private var pendingGameLoginCallback: String? = null
     private var pendingNotificationPermission: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         pendingSharedText = readSharedText(intent)
+        pendingGameLoginCallback = readGameLoginCallback(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -57,6 +70,21 @@ class MainActivity : FlutterActivity() {
                         val shared = pendingSharedText
                         pendingSharedText = null
                         result.success(shared)
+                    }
+                    "openGameLogin" -> {
+                        try {
+                            val args = call.arguments as? Map<*, *>
+                            val loginHint = args?.get("loginHint")?.toString()?.trim()
+                                ?.takeIf { it.isNotEmpty() }
+                            result.success(openGameLogin(loginHint))
+                        } catch (error: Exception) {
+                            result.error("LOGIN_OPEN_FAILED", error.message, null)
+                        }
+                    }
+                    "consumeGameLoginCallback" -> {
+                        val callback = pendingGameLoginCallback
+                        pendingGameLoginCallback = null
+                        result.success(callback)
                     }
                     "inputDevices" -> {
                         try {
@@ -163,6 +191,138 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingSharedText = readSharedText(intent)
+        val callback = readGameLoginCallback(intent)
+        if (callback != null) {
+            pendingGameLoginCallback = callback
+            pendingSharedText = null
+        } else if (pendingSharedText?.contains("https://accounts.innersloth.com/") == true) {
+            // Fallback for browsers that do not support the Custom Tab action button:
+            // the player can share the official return page to UserMods.
+            pendingGameLoginCallback = pendingSharedText
+        }
+    }
+
+    private fun openGameLogin(loginHint: String?): Boolean {
+        val now = System.currentTimeMillis()
+        getSharedPreferences(loginPrefs, MODE_PRIVATE).edit()
+            .putLong(loginRequestedAtKey, now)
+            .apply()
+
+        val authUri = Uri.Builder()
+            .scheme("https")
+            .authority("accounts.google.com")
+            .path("/o/oauth2/v2/auth")
+            .appendQueryParameter("client_id", googleClientId)
+            .appendQueryParameter("redirect_uri", "https://accounts.innersloth.com/google")
+            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("scope", "openid profile")
+            .apply {
+                if (!loginHint.isNullOrBlank()) {
+                    appendQueryParameter("login_hint", loginHint)
+                } else {
+                    appendQueryParameter("prompt", "select_account")
+                }
+            }
+            .build()
+
+        val callbackIntent = Intent(this, MainActivity::class.java).apply {
+            action = loginAction
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val useLogin = PendingIntent.getActivity(this, 7401, callbackIntent, pendingFlags)
+
+        val customTab = Intent(Intent.ACTION_VIEW, authUri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val button = Bundle().apply {
+            putString(
+                "android.support.customtabs.customaction.DESCRIPTION",
+                "Usar este login"
+            )
+            putParcelable(
+                "android.support.customtabs.customaction.PENDING_INTENT",
+                useLogin
+            )
+            putParcelable(
+                "android.support.customtabs.customaction.ICON",
+                createLoginActionIcon()
+            )
+        }
+        customTab.putExtra(
+            "android.support.customtabs.extra.ACTION_BUTTON_BUNDLE",
+            button
+        )
+        customTab.putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", true)
+
+        val menuItem = Bundle().apply {
+            putString(
+                "android.support.customtabs.customaction.MENU_ITEM_TITLE",
+                "Usar este login"
+            )
+            putParcelable(
+                "android.support.customtabs.customaction.PENDING_INTENT",
+                useLogin
+            )
+        }
+        customTab.putParcelableArrayListExtra(
+            "android.support.customtabs.extra.MENU_ITEMS",
+            arrayListOf(menuItem)
+        )
+        customTab.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+        customTab.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF111111.toInt())
+
+        return try {
+            startActivity(customTab)
+            true
+        } catch (_: android.content.ActivityNotFoundException) {
+            getSharedPreferences(loginPrefs, MODE_PRIVATE).edit()
+                .remove(loginRequestedAtKey)
+                .apply()
+            false
+        }
+    }
+
+    private fun createLoginActionIcon(): Bitmap {
+        val size = (24 * resources.displayMetrics.density).toInt().coerceAtLeast(24)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.09f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val path = Path().apply {
+            moveTo(size * 0.20f, size * 0.52f)
+            lineTo(size * 0.42f, size * 0.73f)
+            lineTo(size * 0.82f, size * 0.28f)
+        }
+        canvas.drawPath(path, paint)
+        return bitmap
+    }
+
+    private fun readGameLoginCallback(source: Intent?): String? {
+        if (source?.action != loginAction) return null
+        val value = source.dataString?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val startedAt = getSharedPreferences(loginPrefs, MODE_PRIVATE)
+            .getLong(loginRequestedAtKey, 0L)
+        val elapsed = System.currentTimeMillis() - startedAt
+        if (startedAt <= 0L || elapsed < 0L || elapsed > 15 * 60 * 1000L) {
+            return null
+        }
+        val uri = Uri.parse(value)
+        if (uri.scheme != "https" ||
+            uri.host?.lowercase() != "accounts.innersloth.com" ||
+            uri.getQueryParameter("token").isNullOrBlank()
+        ) {
+            return null
+        }
+        getSharedPreferences(loginPrefs, MODE_PRIVATE).edit()
+            .remove(loginRequestedAtKey)
+            .apply()
+        return value
     }
 
     @Deprecated("Deprecated in Android API 33; retained for compatibility with the permission request API.")
