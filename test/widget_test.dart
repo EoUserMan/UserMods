@@ -1,15 +1,42 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usermods/main.dart';
+import 'package:usermods/panel_page.dart';
+import 'package:usermods/settings_page.dart';
 
 void main() {
-  testWidgets('UserMods opens with the redesigned main navigation', (tester) async {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('UserMods opens with the panel and existing navigation', (tester) async {
     await tester.pumpWidget(const UserModsApp());
+    await tester.pumpAndSettle();
 
     expect(find.text('USERMODS'), findsOneWidget);
+    expect(find.text('Painel UserMods'), findsOneWidget);
     expect(find.text('Perfis'), findsWidgets);
     expect(find.text('Mods'), findsOneWidget);
     expect(find.text('Optimizar'), findsOneWidget);
     expect(find.text('Logs'), findsOneWidget);
     expect(find.text('Início'), findsNothing);
+  });
+
+  testWidgets('settings page displays 50 preferences and the extra room switch', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('50 ajustes + sala'), findsOneWidget);
+    expect(find.text('Notificar quando EoUser abrir sala'), findsOneWidget);
+    expect(find.text('ABRIR SALA PARA JOGAR COMIGO'), findsOneWidget);
+  });
+
+  testWidgets('game control panel starts in automatic keyboard and mouse mode', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: UserModsPanelPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TECLADO E MOUSE'), findsOneWidget);
+    expect(find.text('Auto'), findsOneWidget);
   });
 }
