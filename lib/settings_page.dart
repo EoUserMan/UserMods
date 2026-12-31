@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'community_page.dart';
+
 import 'eouser_br_page.dart';
 
 const Color _settingsInk = Color(0xFF050505);
@@ -29,7 +31,6 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   static const _storageKey = 'usermods_settings_50_v1';
-  static const _roomKey = 'usermods_open_room_enabled';
   static const _favoritesKey = 'usermods_favorite_settings_v1';
   static const _bridge = MethodChannel('com.eouser.usermods/among');
   static const List<_SettingDefinition> _definitions = [
@@ -90,7 +91,6 @@ class _SettingsPageState extends State<SettingsPage> {
   };
   final TextEditingController _search = TextEditingController();
   bool _loading = true;
-  bool _openRoom = false;
   bool _favoritesOnly = false;
   final Set<String> _favorites = <String>{};
   String _category = 'Todas';
@@ -120,7 +120,6 @@ class _SettingsPageState extends State<SettingsPage> {
         }
       } catch (_) {}
     }
-    _openRoom = prefs.getBool(_roomKey) ?? false;
     _favorites.addAll(prefs.getStringList(_favoritesKey) ?? const <String>[]);
     if (mounted) setState(() => _loading = false);
   }
@@ -128,7 +127,6 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_storageKey, jsonEncode(_values));
-    await prefs.setBool(_roomKey, _openRoom);
   }
 
   Future<void> _toggleFavorite(String key) async {
@@ -166,22 +164,13 @@ class _SettingsPageState extends State<SettingsPage> {
     await _save();
   }
 
-  Future<void> _setOpenRoom(bool value) async {
-    setState(() => _openRoom = value);
-    await _save();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(value
-        ? 'Disponibilidade salva neste aparelho. O anúncio online depende do serviço de salas.'
-        : 'Disponibilidade desativada neste aparelho.'),
-    ));
-  }
 
   Future<void> _reset() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('RESTAURAR AJUSTES?'),
-        content: const Text('Os 50 ajustes gerais e a disponibilidade de sala voltarão aos valores padrão.'),
+        content: const Text('Os 50 ajustes gerais voltarão aos valores padrão.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCELAR')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('RESTAURAR')),
@@ -193,7 +182,6 @@ class _SettingsPageState extends State<SettingsPage> {
       for (final item in _definitions) {
         _values[item.key] = item.initialValue;
       }
-      _openRoom = false;
     });
     await _save();
   }
@@ -242,26 +230,20 @@ class _SettingsPageState extends State<SettingsPage> {
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(color: _settingsLine),
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  const Icon(Icons.meeting_room_outlined, size: 21),
-                  const SizedBox(width: 10),
-                  const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('ABRIR SALA PARA JOGAR COMIGO',
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-                    SizedBox(height: 4),
-                    Text('Opção extra 51 · Disponibilidade do anfitrião',
-                        style: TextStyle(color: _settingsMuted, fontSize: 8)),
-                  ])),
-                  Switch(
-                    value: _openRoom,
-                    activeColor: Colors.white,
-                    onChanged: _setOpenRoom,
+              child: Row(children: [
+                const Icon(Icons.groups_rounded, size: 22),
+                const SizedBox(width: 10),
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('JOGAR COMIGO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                  SizedBox(height: 4),
+                  Text('Gerencie sua sala, fila, chat e moderação.', style: TextStyle(color: _settingsMuted, fontSize: 8)),
+                ])),
+                IconButton(
+                  tooltip: 'Abrir Jogar Comigo',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const CommunityPage()),
                   ),
-                ]),
-                const Text(
-                  'Esta opção salva sua disponibilidade local. O anúncio para todos os jogadores será conectado quando a API de salas tiver o endpoint de publicação e a conta estiver autenticada.',
-                  style: TextStyle(color: _settingsMuted, fontSize: 8, height: 1.5),
+                  icon: const Icon(Icons.arrow_forward_rounded),
                 ),
               ]),
             ),
