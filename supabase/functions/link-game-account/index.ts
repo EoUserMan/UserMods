@@ -102,9 +102,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const role: "owner" | "user" =
-      existing?.role === "owner" || ownerGoogleSub === claims.sub
-        ? "owner"
-        : "user";
+      ownerGoogleSub === claims.sub ? "owner" : "user";
 
     if (existing) {
       const { error } = await supabase
