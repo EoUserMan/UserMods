@@ -25,7 +25,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
   String? packageName;
   String? preparedPath;
   List<String> checks = const [];
-  static const MethodChannel _gameChannel = MethodChannel('com.eouser.usermods/amongus');
+  static const MethodChannel _gameChannel = MethodChannel('com.eouser.usermods/among');
   String gameStatus = 'Among Us ainda não verificado.';
   String? gameVersion;
   bool gameInstalled = false;
