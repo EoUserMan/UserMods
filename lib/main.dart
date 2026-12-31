@@ -747,7 +747,7 @@ class LogsPage extends StatefulWidget {
 
 class _LogsPageState extends State<LogsPage> {
   static const _key = 'usermods_local_logs_v1';
-  static const MethodChannel _game = MethodChannel('com.eouser.usermods/amongus');
+  static const MethodChannel _game = MethodChannel('com.eouser.usermods/among');
   List<String> _logs = [];
   bool _loading = true;
   bool _checking = false;
