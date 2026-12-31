@@ -401,6 +401,11 @@ def main() -> None:
         copy_tree(source / "java/dev/allofus/fusioncore", target_main / "java/dev/allofus/fusioncore")
         copy_tree(source / "res", target_main / "res")
         copy_tree(source / "assets", target_main / "assets")
+        # The current launcher uses CoreCLR/IL2CPP. The optional il2cpp2mono
+        # fallback is not enabled and would add an unnecessary 11 MB to the APK.
+        unused_mono_fallback = target_main / "assets/il2cpp2mono-arm64.zip"
+        if unused_mono_fallback.exists():
+            unused_mono_fallback.unlink()
         copy_tree(source / "jni", target_main / "cpp")
         copy_tree(source / "jniLibs", target_main / "jniLibs")
         proto = source / "proto"
