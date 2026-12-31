@@ -41,7 +41,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           candidates = [
               (Path("android/app/build.gradle.kts"), 'implementation("androidx.browser:browser:1.8.0")'),
@@ -52,14 +51,7 @@ jobs:
                   continue
               content = path.read_text(encoding="utf-8")
               if "androidx.browser:browser" not in content:
-                  content, count = re.subn(
-                      r"(?m)^([ \t]*)dependencies[ \t]*\{",
-                      lambda match: match.group(0) + "\n" + match.group(1) + "    " + dependency,
-                      content,
-                      count=1,
-                  )
-                  if count != 1:
-                      raise SystemExit(f"Could not add Custom Tabs dependency to {path}")
+                  content += "\n\ndependencies {\n    " + dependency + "\n}\n"
                   path.write_text(content, encoding="utf-8")
               print(f"Custom Tabs dependency ready in {path}")
               break
