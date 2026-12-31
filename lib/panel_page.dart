@@ -131,9 +131,13 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _panelLine),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Material(
+        color: _panelSurface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(children: [
             Container(
               width: 38,
@@ -156,7 +160,8 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
           ]),
           const SizedBox(height: 14),
           ...children,
-        ],
+          ],
+        ),
       ),
     );
   }
