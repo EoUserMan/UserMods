@@ -154,7 +154,7 @@ class _UserModsShellState extends State<UserModsShell> {
           ])),
           Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
             decoration: BoxDecoration(color: panel, border: Border.all(color: line), borderRadius: BorderRadius.circular(7)),
-            child: const Text('2.3', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
+            child: const Text('2.4', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
           const SizedBox(width: 5),
           IconButton(tooltip: 'Configurações', onPressed: _openSettings,
             style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
@@ -817,7 +817,7 @@ class ProfilePage extends StatelessWidget {
           style: TextStyle(color: paper, fontSize: 9, height: 1.55)),
       ])),
       const SizedBox(height: 18),
-      const Center(child: Text('EOUSER  /  USERMODS 2.1', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8))),
+      const Center(child: Text('EOUSER  /  USERMODS 2.4.0', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8))),
     ]),
   );
 }
