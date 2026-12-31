@@ -100,8 +100,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
         if (!mounted || choice == null) return;
         if (choice == 'google') {
           await GameAccountService.markPlayAfterLogin();
-          final remembered = await GameAccountService.rememberedSubject();
-          await GameAccountService.openLogin(loginHint: remembered);
+          await GameAccountService.openLogin();
           if (!mounted) return;
           setState(() {
             _status = 'Aguardando retorno do login oficial da Innersloth...';
