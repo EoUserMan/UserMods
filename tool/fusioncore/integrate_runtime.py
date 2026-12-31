@@ -106,10 +106,6 @@ android {{
         targetCompatibility = JavaVersion.VERSION_17
     }}
 
-    kotlinOptions {{
-        jvmTarget = "17"
-    }}
-
     ndkVersion = "28.2.13676358"
 
     externalNativeBuild {{
@@ -124,6 +120,12 @@ android {{
             useLegacyPackaging = true
             keepDebugSymbols += listOf("*/arm64-v8a/*.so")
         }}
+    }}
+}}
+
+kotlin {{
+    compilerOptions {{
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }}
 }}
 
@@ -153,6 +155,16 @@ dependencies {{
 }}
 '''
     (MODULE / "build.gradle.kts").write_text(module_build, encoding="utf-8")
+
+    # AGP 9 defaults to the new DSL, while this pinned upstream module still
+    # uses the stable legacy LibraryExtension DSL. Opt out until migrated.
+    gradle_properties = ANDROID / "gradle.properties"
+    properties_text = gradle_properties.read_text(encoding="utf-8") if gradle_properties.exists() else ""
+    if "android.newDsl=" not in properties_text:
+        properties_text += "\nandroid.newDsl=false\n"
+    else:
+        properties_text = re.sub(r"(?m)^android\.newDsl=.*$", "android.newDsl=false", properties_text)
+    gradle_properties.write_text(properties_text, encoding="utf-8")
 
     include = 'include(":fusioncore")'
     if settings.suffix.lower() == ".kts":
