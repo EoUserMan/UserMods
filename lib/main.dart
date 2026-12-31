@@ -110,137 +110,87 @@ class UserModsApp extends StatelessWidget {
 
 class UserModsShell extends StatefulWidget {
   const UserModsShell({super.key});
-
   @override
   State<UserModsShell> createState() => _UserModsShellState();
 }
-
 class _UserModsShellState extends State<UserModsShell> {
   int _tab = 0;
-
-  static const List<Widget> _pages = <Widget>[
-    ProfilesPage(),
-    ModsPage(),
-    OptimizationPage(),
-    LogsPage(),
+  static const List<Widget> _pages = [ProfilesPage(), ModsPage(), OptimizationPage(), LogsPage()];
+  static const _titles = ['Perfis', 'Biblioteca de mods', 'Optimizar', 'Logs'];
+  static const _subtitles = [
+    'Seus ambientes e configurações salvos.',
+    'Arquivos locais e ferramentas disponíveis.',
+    'Preferências de desempenho do UserMods.',
+    'Diagnóstico e atividade do aplicativo.',
   ];
-
-  void _openProfile() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
-    );
-  }
-
+  void _openAccount() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ink,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(17, 12, 12, 12),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: line, width: .8)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: paper,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.extension_rounded, color: ink, size: 24),
-                  ),
-                  const SizedBox(width: 11),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'USERMODS',
-                          style: TextStyle(
-                            color: paper,
-                            fontSize: 16,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .8,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'EOUSER  /  ANDROID MOD MANAGER',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 7,
-                            letterSpacing: .35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: raised,
-                      border: Border.all(color: line),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: const Text(
-                      '2.1',
-                      style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Conta e login do Among Us',
-                    onPressed: _openProfile,
-                    icon: const Icon(Icons.account_circle_outlined, size: 23),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: IndexedStack(index: _tab, children: _pages),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ink,
+    body: SafeArea(child: Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(17, 13, 13, 14),
+        child: Row(children: [
+          Container(width: 43, height: 43,
+            decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.extension_rounded, color: ink, size: 24)),
+          const SizedBox(width: 11),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('USERMODS', style: TextStyle(fontSize: 16, height: 1, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+            SizedBox(height: 5),
+            Text('EOUSER  /  ANDROID TOOLKIT', style: TextStyle(color: muted, fontSize: 7, letterSpacing: .65)),
+          ])),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+            decoration: BoxDecoration(color: panel, border: Border.all(color: line), borderRadius: BorderRadius.circular(7)),
+            child: const Text('2.1', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
+          const SizedBox(width: 5),
+          IconButton(tooltip: 'Conta do Among Us', onPressed: _openAccount,
+            style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            icon: const Icon(Icons.person_outline_rounded, size: 20)),
+        ]),
       ),
-      bottomNavigationBar: NavigationBar(
-        height: 72,
-        backgroundColor: const Color(0xFF080808),
-        indicatorColor: const Color(0xFF292929),
-        elevation: 0,
-        selectedIndex: _tab,
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(17, 0, 17, 12),
+        padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFF202020), Color(0xFF101010)]),
+          border: Border.all(color: const Color(0xFF393939)), borderRadius: BorderRadius.circular(15)),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PAINEL  /  0${_tab + 1}', style: const TextStyle(color: muted, fontSize: 7, letterSpacing: 1)),
+            const SizedBox(height: 7),
+            Text(_titles[_tab], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, height: 1.1)),
+            const SizedBox(height: 5),
+            Text(_subtitles[_tab], style: const TextStyle(color: muted, fontSize: 8, height: 1.4)),
+          ])),
+          Container(width: 42, height: 42,
+            decoration: BoxDecoration(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12)),
+            child: Icon([Icons.folder_copy_outlined, Icons.extension_outlined, Icons.tune_rounded, Icons.terminal_rounded][_tab],
+              color: paper, size: 22)),
+        ]),
+      ),
+      Expanded(child: IndexedStack(index: _tab, children: _pages)),
+    ])),
+    bottomNavigationBar: Container(
+      decoration: const BoxDecoration(color: Color(0xFF080808), border: Border(top: BorderSide(color: line, width: .8))),
+      child: NavigationBar(
+        height: 69, backgroundColor: Colors.transparent, indicatorColor: const Color(0xFF303030),
+        elevation: 0, selectedIndex: _tab,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.folder_open_outlined, size: 20),
-            selectedIcon: Icon(Icons.folder, size: 20),
-            label: 'Perfis',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.extension_outlined, size: 20),
-            selectedIcon: Icon(Icons.extension, size: 20),
-            label: 'Mods',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.tune_outlined, size: 20),
-            selectedIcon: Icon(Icons.tune, size: 20),
-            label: 'Optimizar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.terminal_outlined, size: 20),
-            selectedIcon: Icon(Icons.terminal, size: 20),
-            label: 'Logs',
-          ),
+          NavigationDestination(icon: Icon(Icons.folder_open_outlined, size: 19), selectedIcon: Icon(Icons.folder_rounded, size: 19), label: 'Perfis'),
+          NavigationDestination(icon: Icon(Icons.extension_outlined, size: 19), selectedIcon: Icon(Icons.extension_rounded, size: 19), label: 'Mods'),
+          NavigationDestination(icon: Icon(Icons.tune_outlined, size: 19), selectedIcon: Icon(Icons.tune_rounded, size: 19), label: 'Optimizar'),
+          NavigationDestination(icon: Icon(Icons.terminal_outlined, size: 19), selectedIcon: Icon(Icons.terminal_rounded, size: 19), label: 'Logs'),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class PageHeading extends StatelessWidget {
@@ -798,125 +748,56 @@ class _LogsPageState extends State<LogsPage> {
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ink,
-      appBar: AppBar(title: const Text('CONTA DO JOGO')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-        children: [
-          const PageHeading(
-            eyebrow: 'Conta e identidade',
-            title: 'Among Us',
-            subtitle: 'O acesso ao jogo é controlado pelo perfil Google Play do aparelho.',
-          ),
-          const SizedBox(height: 18),
-          Surface(
-            padding: const EdgeInsets.all(17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: raised,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.sports_esports_outlined, color: paper, size: 23),
-                    ),
-                    const SizedBox(width: 11),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('LOGIN DO AMONG US', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                          SizedBox(height: 5),
-                          Text('GOOGLE PLAY', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .7)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.arrow_forward_ios_rounded, color: muted, size: 15),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                const Text(
-                  'O UserMods não substitui o login do jogo. O Among Us tenta entrar usando o perfil da plataforma ativo no Android.',
-                  style: TextStyle(color: muted, fontSize: 9, height: 1.55),
-                ),
-                const SizedBox(height: 15),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
-                    ),
-                    icon: const Icon(Icons.login_rounded, size: 17),
-                    label: const Text('CONFIGURAR CONTA DO JOGO'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: paper,
-                      foregroundColor: ink,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 11),
-          Surface(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.pause_circle_outline, color: muted, size: 21),
-                const SizedBox(width: 11),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'SERVIÇOS ONLINE TEMPORARIAMENTE PAUSADOS',
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
-                      ),
-                      SizedBox(height: 7),
-                      Text(
-                        'Login por e-mail, cadastro UserMods, solicitações CC e sincronização na nuvem foram retirados desta versão. Perfis e preferências locais continuam funcionando.',
-                        style: TextStyle(color: muted, fontSize: 8, height: 1.55),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 11),
-          const Surface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('PRIVACIDADE DA CONTA', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
-                SizedBox(height: 8),
-                Text(
-                  'O UserMods não solicita senha Google, não captura credenciais e não salva links ou tokens de sessão. A confirmação do login deve ser feita no próprio Among Us.',
-                  style: TextStyle(color: paper, fontSize: 9, height: 1.55),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Center(
-            child: Text(
-              'EOUSER  •  USERMODS 2.1',
-              style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ink,
+    appBar: AppBar(title: const Text('CONTA DO JOGO'),
+      leading: IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back_rounded))),
+    body: ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 28), children: [
+      const PageHeading(eyebrow: 'Identidade / plataforma', title: 'Among Us',
+        subtitle: 'Gerencie o vínculo oficial da conta do jogo neste aparelho.'),
+      const SizedBox(height: 17),
+      Surface(padding: const EdgeInsets.all(17), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 45, height: 45, decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.sports_esports_rounded, color: ink, size: 24)),
+          const SizedBox(width: 12),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CONTA GOOGLE PLAY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+            SizedBox(height: 5),
+            Text('AUTENTICAÇÃO OFICIAL', style: TextStyle(color: muted, fontSize: 7, letterSpacing: .7)),
+          ])),
+          const Icon(Icons.verified_user_outlined, color: paper, size: 21),
+        ]),
+        const SizedBox(height: 14),
+        const Text('A conta é autenticada pelo Among Us e pelo Google Play Games. O UserMods não pede sua senha Google.',
+          style: TextStyle(color: muted, fontSize: 9, height: 1.55)),
+        const SizedBox(height: 15),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountPage())),
+          icon: const Icon(Icons.link_rounded, size: 17), label: const Text('CONFIGURAR CONTA DO AMONG US'),
+          style: FilledButton.styleFrom(backgroundColor: paper, foregroundColor: ink, padding: const EdgeInsets.symmetric(vertical: 14)))),
+      ])),
+      const SizedBox(height: 11),
+      const Surface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.pause_circle_outline_rounded, color: muted, size: 21), SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('SERVIÇOS ONLINE PAUSADOS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+          SizedBox(height: 7),
+          Text('O backend Supabase do UserMods está desativado nesta versão. Cadastro, login por e-mail, solicitações CC e sincronização na nuvem não são iniciados. Perfis e preferências locais continuam disponíveis.',
+            style: TextStyle(color: muted, fontSize: 8, height: 1.55)),
+        ])),
+      ])),
+      const SizedBox(height: 11),
+      const Surface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('SEGURANÇA', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
+        SizedBox(height: 8),
+        Text('O UserMods só aceita links compartilhados do domínio oficial accounts.innersloth.com e guarda o link recebido no armazenamento seguro do Android. A validade da sessão não pode ser confirmada localmente.',
+          style: TextStyle(color: paper, fontSize: 9, height: 1.55)),
+      ])),
+      const SizedBox(height: 18),
+      const Center(child: Text('EOUSER  /  USERMODS 2.1', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8))),
+    ]),
+  );
 }
+
