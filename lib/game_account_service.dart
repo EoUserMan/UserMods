@@ -176,8 +176,14 @@ class GameAccountService {
       );
     }
 
-    final store = url.queryParameters['store'];
-    final token = url.queryParameters['token'];
+    final callbackParams = <String, String>{
+      ...url.queryParameters,
+      ..._fragmentParameters(url.fragment),
+    };
+    final store = callbackParams['store'];
+    final token = callbackParams['id_token'] ??
+        callbackParams['google_id_token'] ??
+        callbackParams['token'];
     if (store != null && store != 'google') {
       throw const FormatException('O site retornou um login que não é Google.');
     }
@@ -195,8 +201,11 @@ class GameAccountService {
     final expirySeconds = (claims['exp'] as num?)?.toInt() ?? 0;
 
     if (subject.isEmpty || expirySeconds <= 0) {
-      throw const FormatException(
-        'O Google não confirmou a identidade da conta.',
+      final presentClaims = claims.keys.toList()..sort();
+      throw FormatException(
+        'O retorno oficial não trouxe os campos obrigatórios de identidade '
+        '(sub/exp). Campos recebidos: ${presentClaims.join(', ')}. '
+        'Nenhum token foi salvo.',
       );
     }
 
@@ -217,6 +226,16 @@ class GameAccountService {
       subject: subject,
       expiresAt: expiry,
     );
+  }
+
+  static Map<String, String> _fragmentParameters(String fragment) {
+    if (fragment.isEmpty) return const {};
+    final value = fragment.startsWith('?') ? fragment.substring(1) : fragment;
+    try {
+      return Uri.splitQueryString(value);
+    } catch (_) {
+      return const {};
+    }
   }
 
   static Uri _extractOfficialUrl(String rawValue) {
