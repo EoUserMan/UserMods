@@ -12,7 +12,8 @@ void main() {
 
   testWidgets('UserMods opens with the panel and existing navigation', (tester) async {
     await tester.pumpWidget(const UserModsApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('USERMODS'), findsOneWidget);
     expect(find.text('Painel UserMods'), findsWidgets);
@@ -36,9 +37,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: UserModsPanelPage()),
     ));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.drag(find.byType(ListView), const Offset(0, -900));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('TECLADO E MOUSE'), findsOneWidget);
     expect(find.text('Auto'), findsOneWidget);
