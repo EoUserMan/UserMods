@@ -91,7 +91,7 @@ jobs:
           XML
           cp "$res/mipmap-anydpi-v26/ic_launcher.xml" "$res/mipmap-anydpi-v26/ic_launcher_round.xml"
 
-      - name: Configure Among Us Android bridge
+      - name: Configure Among Us Android bridge and share intents
         shell: bash
         run: |
           set -euo pipefail
@@ -100,12 +100,50 @@ jobs:
           cp tool/android/MainActivity.kt "$target/MainActivity.kt"
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text()
-          if 'com.innersloth.spacemafia' not in s:
-              s = s.replace('<application', '<queries><package android:name="com.innersloth.spacemafia"/></queries>\n    <application', 1)
-          PY
+          import re
 
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+
+          for permission in (
+              'android.permission.INTERNET',
+              'android.permission.POST_NOTIFICATIONS',
+          ):
+              if permission not in source:
+                  match = re.search(r'<manifest\\b[^>]*>', source)
+                  if not match:
+                      raise SystemExit("Android manifest root was not found.")
+                  source = source[:match.end()] + f'\\n    <uses-permission android:name="{permission}" />' + source[match.end():]
+
+          if 'com.innersloth.spacemafia' not in source:
+              source = source.replace(
+                  '<application',
+                  '<queries><package android:name="com.innersloth.spacemafia"/></queries>\\n    <application',
+                  1,
+              )
+
+          activity = re.search(
+              r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[\\s\\S]*?</activity>',
+              source,
+          )
+          if not activity:
+              raise SystemExit("MainActivity block was not found in the Android manifest.")
+
+          block = activity.group(0)
+          if 'android.intent.action.SEND' not in block:
+              share_filter = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.SEND" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <data android:mimeType="text/plain" />
+                  </intent-filter>
+              '''
+              block = block.replace('</activity>', share_filter + '\\n        </activity>')
+              source = source[:activity.start()] + block + source[activity.end():]
+
+          manifest.write_text(source, encoding="utf-8")
+          print("MainActivity can receive shared text links; Android 13 notification permission declared.")
+          PY
       - name: Set Android app display name
         shell: bash
         run: |
