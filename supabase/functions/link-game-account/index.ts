@@ -1,4 +1,4 @@
-import { adminClient, corsHeaders, json, normalizedFriendCode, validFriendCode, verifyGoogleRequest } from "../_shared/auth.ts";
+import { adminClient, corsHeaders, json, normalizedFriendCode, validFriendCode, verifyGoogleRequest } from "./_shared/auth.ts";
 
 const OWNER_FRIEND_CODE = "closesense#5474";
 
