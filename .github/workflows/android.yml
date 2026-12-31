@@ -53,8 +53,8 @@ jobs:
               content = path.read_text(encoding="utf-8")
               if "androidx.browser:browser" not in content:
                   content, count = re.subn(
-                      r"(?m)^dependencies\s*\{",
-                      lambda match: match.group(0) + "\n    " + dependency,
+                      r"(?m)^([ \t]*)dependencies[ \t]*\{",
+                      lambda match: match.group(0) + "\n" + match.group(1) + "    " + dependency,
                       content,
                       count=1,
                   )
