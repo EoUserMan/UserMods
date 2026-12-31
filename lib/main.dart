@@ -394,7 +394,7 @@ class _ModsPageState extends State<ModsPage> {
   Future<void> _addRegion() async {
     final name = TextEditingController();
     final host = TextEditingController();
-    final port = TextEditingController(text: '22023');
+    final port = TextEditingController(text: '443');
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -404,11 +404,25 @@ class _ModsPageState extends State<ModsPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Nome da região')),
             const SizedBox(height: 8),
-            TextField(controller: host, decoration: const InputDecoration(labelText: 'Endereço do servidor')),
+            TextField(
+              controller: host,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Endereço HTTPS da região',
+                hintText: 'https://servidor.exemplo.com',
+              ),
+            ),
             const SizedBox(height: 8),
-            TextField(controller: port, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Porta')),
+            TextField(
+              controller: port,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Porta HTTPS'),
+            ),
             const SizedBox(height: 10),
-            const Text('A região será salva no UserMods. A instalação no Among Us depende da integração do formato regionInfo.', style: TextStyle(color: muted, fontSize: 9, height: 1.45)),
+            const Text(
+              'Use o endereço HTTPS fornecido pelo administrador do servidor. O UserMods abrirá o link oficial de integração do Among Us para registrar a região.',
+              style: TextStyle(color: muted, fontSize: 9, height: 1.45),
+            ),
           ]),
         ),
         actions: [
@@ -419,19 +433,71 @@ class _ModsPageState extends State<ModsPage> {
     );
     if (accepted == true) {
       final regionName = name.text.trim();
-      final serverHost = host.text.trim();
+      var serverHost = host.text.trim();
       final serverPort = port.text.trim();
       final validPort = int.tryParse(serverPort);
-      if (regionName.isEmpty || serverHost.isEmpty || validPort == null || validPort < 1 || validPort > 65535) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha nome, servidor e uma porta válida.')));
+      if (serverHost.isNotEmpty && !serverHost.toLowerCase().startsWith('https://')) {
+        serverHost = 'https://$serverHost';
+      }
+      final parsedUrl = Uri.tryParse(serverHost);
+      if (regionName.isEmpty ||
+          serverHost.isEmpty ||
+          parsedUrl == null ||
+          parsedUrl.scheme != 'https' ||
+          parsedUrl.host.isEmpty ||
+          parsedUrl.userInfo.isNotEmpty ||
+          parsedUrl.query.isNotEmpty ||
+          parsedUrl.fragment.isNotEmpty ||
+          validPort == null ||
+          validPort < 1 ||
+          validPort > 65535) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Informe nome, endereço HTTPS válido e porta entre 1 e 65535.')),
+          );
+        }
       } else {
-        setState(() => _customRegions.add({'name': regionName, 'code': 'CUSTOM', 'host': serverHost, 'port': serverPort}));
+        final region = {
+          'name': regionName,
+          'code': 'CUSTOM',
+          'host': serverHost,
+          'port': serverPort,
+        };
+        setState(() => _customRegions.add(region));
         await _saveRegions();
+        await _installRegion(region);
       }
     }
     name.dispose();
     host.dispose();
     port.dispose();
+  }
+
+  Future<void> _installRegion(Map<String, String> region) async {
+    try {
+      await GameAccountService.installRegion(
+        name: region['name'] ?? 'UserMods Region',
+        serverUrl: region['host'] ?? '',
+        port: int.tryParse(region['port'] ?? '443') ?? 443,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Enviando "${region['name']}" para o Among Us. Se aparecer uma confirmação, aceite.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Não foi possível abrir o Among Us para instalar a região.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao instalar região: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _removeRegion(int index) async {
@@ -571,8 +637,13 @@ class _ModsPageState extends State<ModsPage> {
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(region['name'] ?? 'Região personalizada', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                      Text('${region['host'] ?? ''}:${region['port'] ?? ''}', style: const TextStyle(color: muted, fontSize: 8)),
+                      Text('${region['host'] ?? ''}:${region['port'] ?? '443'}', style: const TextStyle(color: muted, fontSize: 8), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ])),
+                    IconButton(
+                      onPressed: () => _installRegion(region),
+                      icon: const Icon(Icons.install_mobile_outlined, color: paper, size: 18),
+                      tooltip: 'Instalar no Among Us',
+                    ),
                     IconButton(onPressed: () => _removeRegion(index), icon: const Icon(Icons.delete_outline, color: muted, size: 17), tooltip: 'Remover região'),
                   ]),
                 );
