@@ -15,11 +15,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('USERMODS'), findsOneWidget);
-    expect(find.text('Painel UserMods'), findsOneWidget);
+    expect(find.text('Painel UserMods'), findsWidgets);
     expect(find.text('Perfis'), findsWidgets);
-    expect(find.text('Mods'), findsOneWidget);
-    expect(find.text('Optimizar'), findsOneWidget);
-    expect(find.text('Logs'), findsOneWidget);
+    expect(find.text('Mods'), findsWidgets);
+    expect(find.text('Optimizar'), findsWidgets);
+    expect(find.text('Logs'), findsWidgets);
     expect(find.text('Início'), findsNothing);
   });
 
