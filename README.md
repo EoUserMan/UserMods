@@ -1,38 +1,55 @@
 # UserMods
 
-UserMods is EoUser's Android companion app for organizing Among Us mod profiles and preparing supported local files.
+UserMods is EoUser's Android companion app for organizing Among Us mod profiles, managing local preferences, and connecting to supported EoUser services.
 
-## Version 2.1.0
+## Version 2.3.0
 
-- Full black-and-white interface refresh.
-- VCR OSD Mono is the interface font.
-- Navigation: Perfis, Mods, Optimizar and Logs.
-- The regular UserMods email/password login has been removed.
-- Among Us sign-in remains controlled by the active Google Play Games profile and by Among Us itself.
-- The account screen opens the official Innersloth account-linking page for **Merge Google Play**.
-- UserMods does not collect Google credentials, import account-session URLs, or store account tokens.
-- Supabase account and CC features are disconnected from the app while the backend is offline.
+- Black-and-white interface with VCR OSD Mono typography.
+- Main navigation: Painel, Perfis, Mods, Optimizar and Logs.
+- A dedicated game-control panel with FPS preference, input-mode preference, mouse sensitivity, control scale and interface preferences.
+- Keyboard and mouse modes: Ligado, Automático (default) and Desligado.
+- Android input-device detection for physical keyboards and mice.
+- A settings screen with 50 local preferences plus the extra "Abrir sala para jogar comigo" switch.
+- Optional EoUser-BR integration with connection checks, public profile lookup, disable and remove controls.
+- Official Google Play account handoff based on the Starlight flow.
 
-## Among Us account flow
+## Google Play account handoff
 
-Among Us attempts to sign in using the platform profile active on the device. UserMods can check whether the official game package is installed and open the game, but it cannot verify the account's server-side login state.
+1. Open the account screen in UserMods.
+2. Open the official Innersloth account page.
+3. Choose **Merge Google Play** and complete the provider flow.
+4. Use the browser's **Share** action and select **UserMods**.
+5. UserMods validates that the shared URL uses HTTPS and the exact `accounts.innersloth.com` host, then stores the received link in Android secure storage.
 
-To link platform accounts, close the game and use the official page: https://accounts.innersloth.com/?store=google. Choose **Merge Google Play**, complete the provider flow on the Innersloth page, then reopen Among Us and check the account indicator in the game.
+UserMods never asks for a Google password. Saving the shared link follows the Starlight handoff experience, but this app does not claim to verify that the Among Us session is still valid or independently prove ownership of a Friend Code.
 
-UserMods never asks for a Google password or accepts copied session tokens.
+## EoUser-BR integration
 
-## Android and mod-loading limitations
+The integration currently uses the published API base URL:
 
-- UserMods opens the official Among Us installation; it does not duplicate the game or silently install another copy.
+`https://eouser-br.duckdns.org:20991/siteapi`
+
+It supports:
+- `GET /health` to check the API service.
+- `GET /profiles/{friendCode}` to retrieve a public profile.
+
+The integration can be disabled or removed from this device. Removing it clears only the local integration preference and saved Friend Code; it does not delete portal accounts or server data.
+
+The current API does not yet expose the queue, real-time queue chat, room-announcement, moderation, or push-notification endpoints required by the full "Jogar comigo" feature. These services must be added to the EoUser-BR backend before those actions can work for all players.
+
+## Android and game-control limitations
+
+- FPS, mouse, HUD and control values in the panel are saved as UserMods preferences. They are not silently written into Among Us settings.
+- The keyboard/mouse selector is saved locally, and Android can detect connected physical input devices. Forcing the game's own input mode requires a compatible in-game integration.
+- The app can open the official Among Us installation, but automatic entry into a specific lobby still requires a supported game-side join mechanism and a reliable success signal.
 - Imported DLLs are stored as files only. They are not executed by the import screen.
-- BepInEx ZIP preparation validates and extracts local files; it does not guarantee that a runtime is compatible with the current game build.
-- Optimization switches are local app preferences and do not promise FPS gains or change Android system settings.
-- Game account state is ultimately controlled by Among Us and the active platform account.
+- BepInEx ZIP preparation does not guarantee that a runtime is compatible with the current game build.
+- Optimization switches do not promise FPS gains or change Android system settings.
 
-## Backend
+## Backend security
 
-The app does not initialize Supabase or make account/CC requests. The \`supabase/\` directory remains in the repository as project history for a possible future reactivation.
+The app does not embed service-role keys or server passwords. A Friend Code is an identifier, not proof of ownership and not an administrator credential. Private actions require server-side authentication and authorization.
 
 ## Build
 
-The GitHub Actions workflow Build Android APK installs Flutter dependencies, analyzes the Dart sources, runs Flutter tests, builds a release APK, and uploads the versioned artifact.
+GitHub Actions runs Dart analysis, Flutter tests, builds a release APK and uploads a versioned artifact.
