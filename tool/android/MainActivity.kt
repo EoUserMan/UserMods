@@ -16,6 +16,8 @@ import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.InputDevice
+import java.io.File
+import java.util.concurrent.TimeUnit
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -45,6 +47,13 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "collectRuntimeLogs" -> {
+                        try {
+                            result.success(collectRuntimeLogs())
+                        } catch (error: Exception) {
+                            result.error("RUNTIME_LOG_COLLECTION_FAILED", error.message, null)
+                        }
+                    }
                     "inspect" -> {
                         try {
                             val info = if (Build.VERSION.SDK_INT >= 33) {
@@ -351,6 +360,72 @@ class MainActivity : FlutterActivity() {
                 .apply()
             false
         }
+    }
+
+    /**
+     * Reads BepInEx output and, when Android permits it, relevant runtime logcat
+     * entries. Credentials and account identifiers are redacted before return.
+     */
+    private fun collectRuntimeLogs(): List<String> {
+        val collected = mutableListOf<String>()
+        val candidates = mutableListOf<File>()
+        getExternalFilesDir("FusionCore")?.let { root ->
+            candidates.add(File(root, amongUsPackage + "/BepInEx/LogOutput.log"))
+        }
+        candidates.add(File(filesDir, "FusionCore/" + amongUsPackage + "/BepInEx/LogOutput.log"))
+
+        for (file in candidates.distinct()) {
+            if (!file.isFile) continue
+            try {
+                file.useLines { lines ->
+                    lines.toList().takeLast(300).forEach { line ->
+                        if (line.isNotBlank()) collected.add("[BepInEx] " + redactRuntimeLog(line))
+                    }
+                }
+            } catch (error: Exception) {
+                collected.add("[BepInEx] Não foi possível ler LogOutput.log (" +
+                    error.javaClass.simpleName + ").")
+            }
+        }
+
+        try {
+            val process = ProcessBuilder(
+                "/system/bin/logcat", "-d", "-v", "time", "-t", "800"
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readLines() }
+            process.waitFor(3, TimeUnit.SECONDS)
+            val relevant = Regex(
+                "(?i)(FusionCore|BepInEx|Il2Cpp|Unity|Google.?Play|PlayGames|Innersloth|age[ _-]?data|\\bage\\b|account)"
+            )
+            output.filter { relevant.containsMatchIn(it) }.takeLast(300).forEach { line ->
+                collected.add("[Android] " + redactRuntimeLog(line))
+            }
+        } catch (error: Exception) {
+            collected.add("[Android] Logcat indisponível: " + error.javaClass.simpleName)
+        }
+
+        return collected.distinct().takeLast(400)
+    }
+
+    private fun redactRuntimeLog(value: String): String {
+        var safe = value
+        safe = safe.replace(
+            Regex("(?i)(id_token|access_token|refresh_token|authorization|bearer)(\\s*[:=]\\s*)[^\\s,]+"),
+            "$1$2[redigido]"
+        )
+        safe = safe.replace(
+            Regex("(?i)(date[_ ]?of[_ ]?birth|birthdate|dob)(\\s*[:=]\\s*)[^,; ]+"),
+            "$1$2[redigido]"
+        )
+        safe = safe.replace(
+            Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"),
+            "[e-mail]"
+        )
+        safe = safe.replace(
+            Regex("\\beyJ[A-Za-z0-9_-]{15,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b"),
+            "[token JWT redigido]"
+        )
+        return safe.take(1000)
     }
 
     private fun createLoginActionIcon(): Bitmap {
