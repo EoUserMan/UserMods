@@ -119,12 +119,42 @@ jobs:
                       raise SystemExit("Android manifest root was not found.")
                   source = source[:match.end()] + f'\n    <uses-permission android:name="{permission}" />' + source[match.end():]
 
-          if 'com.innersloth.spacemafia' not in source:
+          query_block = '''<queries>
+              <package android:name="com.innersloth.spacemafia" />
+              <intent>
+                  <action android:name="android.support.customtabs.action.CustomTabsService" />
+              </intent>
+              <intent>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="https" />
+              </intent>
+          </queries>'''
+          if '<queries' not in source:
               source = source.replace(
                   '<application',
-                  '<queries><package android:name="com.innersloth.spacemafia"/></queries>\n    <application',
+                  query_block + '\\n    <application',
                   1,
               )
+          else:
+              queries = re.search(r'<queries\\b[^>]*>[\\s\\S]*?</queries>', source)
+              if queries:
+                  block = queries.group(0)
+                  if 'com.innersloth.spacemafia' not in block:
+                      block = block.replace('</queries>', '  <package android:name="com.innersloth.spacemafia" />\\n</queries>')
+                  if 'android.support.customtabs.action.CustomTabsService' not in block:
+                      block = block.replace('</queries>', '''  <intent>
+                      <action android:name="android.support.customtabs.action.CustomTabsService" />
+                  </intent>
+          </queries>''')
+                  if 'android.intent.action.VIEW' not in block:
+                      block = block.replace('</queries>', '''  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="https" />
+                  </intent>
+          </queries>''')
+                  source = source[:queries.start()] + block + source[queries.end():]
 
           activity = re.search(
               r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[\s\S]*?</activity>',
