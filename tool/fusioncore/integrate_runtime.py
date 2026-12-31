@@ -244,6 +244,33 @@ def patch_runtime_sources() -> None:
     )
     game_runtime.write_text(content, encoding="utf-8")
 
+    # AGP library modules no longer expose BuildConfig.APPLICATION_ID. Bind the
+    # real host package from BootstrapActivity before instrumenting the game.
+    instrumentation = runtime_root / "hooks/InstrumentationHooks.java"
+    content = instrumentation.read_text(encoding="utf-8")
+    content = content.replace("import dev.allofus.fusioncore.BuildConfig;\n", "")
+    content = patch_once(
+        content,
+        '    private static final String TAG = "InstrumentationHooks";',
+        '''    private static final String TAG = "InstrumentationHooks";
+    private static volatile String hostPackageName;
+
+    public static void setHostPackageName(String packageName) {
+        if (packageName == null || packageName.isEmpty()) {
+            throw new IllegalArgumentException("Host package name is empty");
+        }
+        hostPackageName = packageName;
+    }''',
+        "InstrumentationHooks host package binding",
+    )
+    content = patch_once(
+        content,
+        "new ComponentName(BuildConfig.APPLICATION_ID, StubActivity.class.getName())",
+        "new ComponentName(hostPackageName, StubActivity.class.getName())",
+        "InstrumentationHooks host package component",
+    )
+    instrumentation.write_text(content, encoding="utf-8")
+
     utilities = runtime_root / "tools/Utilities.java"
     content = utilities.read_text(encoding="utf-8")
     overload = '''
@@ -280,13 +307,13 @@ def patch_runtime_sources() -> None:
     content = patch_once(
         content,
         "import dev.allofus.fusioncore.tools.UnityUtils;",
-        "import dev.allofus.fusioncore.tools.UnityUtils;\nimport dev.allofus.fusioncore.tools.UserModsModsManager;\nimport java.util.ArrayList;",
+        "import dev.allofus.fusioncore.tools.UnityUtils;\nimport dev.allofus.fusioncore.hooks.InstrumentationHooks;\nimport dev.allofus.fusioncore.tools.UserModsModsManager;\nimport java.util.ArrayList;",
         "UserMods runtime manager import",
     )
     content = patch_once(
         content,
         "    private void runBootstrapFlow(String targetPackage) {",
-        "    private void runBootstrapFlow(String targetPackage) {\n        GameRuntime.setFusionPackageName(getPackageName());",
+        "    private void runBootstrapFlow(String targetPackage) {\n        GameRuntime.setFusionPackageName(getPackageName());\n        InstrumentationHooks.setHostPackageName(getPackageName());",
         "host application package before hooks",
     )
     content = patch_once(
