@@ -228,10 +228,13 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
           title: 'FPS E DESEMPENHO',
           subtitle: 'Limites e indicadores do painel',
           children: [
-            Row(children: [
-              const Expanded(child: Text('Limite de FPS preferido',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
-              DropdownButton<int>(
+            const Text('Limite de FPS preferido',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 7),
+            SizedBox(
+              width: double.infinity,
+              child: DropdownButton<int>(
+                isExpanded: true,
                 value: _fpsLimit,
                 dropdownColor: _panelRaised,
                 underline: const SizedBox.shrink(),
@@ -242,7 +245,7 @@ class _UserModsPanelPageState extends State<UserModsPanelPage> {
                   if (value != null) _update(() => _fpsLimit = value);
                 },
               ),
-            ]),
+            ),
             const Divider(color: _panelLine, height: 15),
             _switch(
               title: 'Exibir indicador de FPS',
