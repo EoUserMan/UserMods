@@ -17,7 +17,7 @@ class EoUserBrPage extends StatefulWidget {
   State<EoUserBrPage> createState() => _EoUserBrPageState();
 }
 
-class _EoUserBrPageState extends State<EoUserBrPage> {
+class _EoUserBrPageState extends State<EoUserBrPage> with WidgetsBindingObserver {
   static const _enabledKey = 'eouserbr_integration_enabled';
   static const _removedKey = 'eouserbr_integration_removed';
   static const _friendCodeKey = 'eouserbr_friend_code';
@@ -42,11 +42,18 @@ class _EoUserBrPageState extends State<EoUserBrPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _consumeSharedLink();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _friendCode.dispose();
     super.dispose();
   }
