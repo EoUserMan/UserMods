@@ -33,7 +33,11 @@ void main() {
   });
 
   testWidgets('game control panel starts in automatic keyboard and mouse mode', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: UserModsPanelPage()));
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: UserModsPanelPage()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pumpAndSettle();
 
     expect(find.text('TECLADO E MOUSE'), findsOneWidget);
