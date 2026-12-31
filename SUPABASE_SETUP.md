@@ -1,27 +1,29 @@
-# Supabase do UserMods — integração pausada
+# Supabase do UserMods — cliente desconectado
 
-O aplicativo UserMods 2.0 não inicializa nem acessa o Supabase durante a abertura. Isso permite que o app continue iniciando quando o projeto estiver pausado.
+A versão 2.1.0 do aplicativo UserMods não inicializa o cliente Supabase e não envia solicitações de autenticação, cadastro, CC ou sincronização. O aplicativo pode abrir sem depender da disponibilidade do backend.
 
-## O que mudou no aplicativo
+## O que foi desativado no aplicativo
 
-- Login comum por e-mail e senha removido.
-- Dependência supabase_flutter removida do app.
-- Painel de conta online substituído por um aviso de serviço pausado.
-- Envio de solicitações CC e consulta de cc_memberships desativados no cliente.
-- As migrações e a Edge Function continuam versionadas neste repositório como histórico; não são executadas pelo aplicativo.
+- Login UserMods por e-mail e senha.
+- Cadastro e sessão de conta do UserMods.
+- Painel de conta online e operações de associação CC.
+- Chamadas de leitura ou escrita no backend.
+- Captura/armazenamento de links de sessão do jogo.
 
-## Estado do backend
+Os perfis, preferências, arquivos importados e logs locais continuam sendo armazenados no aparelho.
 
-O projeto Supabase associado anteriormente ao UserMods é hgfegckrukgzrlluoqnp. Este arquivo registra a intenção de manter a integração em pausa. Nenhuma alteração de schema, remoção de dados ou restauração do projeto é feita pelo aplicativo.
+## Recursos preservados para o futuro
 
-O site EoUser-BR que compartilha esse projeto e suas contas Auth também pode ficar indisponível enquanto o mesmo projeto estiver pausado.
+As migrações e Edge Functions em \`supabase/\` permanecem versionadas como histórico. Elas não são implantadas nem executadas pelo aplicativo.
+
+O ID de projeto anteriormente documentado para o backend UserMods é \`hgfegckrukgzrlluoqnp\`. O estado remoto deve ser conferido no painel Supabase: a desconexão do cliente neste repositório não pausa, apaga ou altera o projeto remoto.
 
 ## Retomada futura
 
 Antes de reativar login, CC ou sincronização:
 1. Restaurar o projeto e confirmar que está saudável.
-2. Revisar RLS e a Edge Function review-cc-request.
-3. Reintegrar autenticação com o provedor escolhido, sem expor service-role keys.
-4. Testar a leitura e envio de solicitações a partir do app e do site.
+2. Revisar RLS e a Edge Function \`review-cc-request\`.
+3. Integrar um provedor de autenticação sem expor chaves secretas no APK.
+4. Testar operações do app e do site que compartilham o backend.
 
-Não coloque chaves secretas no APK, no código público, em commits ou em mensagens.
+Nunca coloque \`service_role\` ou chaves secretas no APK, em código público ou em commits.

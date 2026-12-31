@@ -39,32 +39,70 @@ class UserModsApp extends StatelessWidget {
       ),
       fontFamily: 'VCR OSD Mono',
       useMaterial3: true,
+      dividerColor: line,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: ink,
+        foregroundColor: paper,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontFamily: 'VCR OSD Mono',
+          color: paper,
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .5,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: raised,
+        labelStyle: const TextStyle(color: muted, fontSize: 11),
+        hintStyle: const TextStyle(color: muted, fontSize: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: Colors.white, width: 1.2),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: panel,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'VCR OSD Mono',
+          color: paper,
+          fontSize: 15,
+          fontWeight: FontWeight.w900,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'VCR OSD Mono',
+          color: muted,
+          fontSize: 10,
+          height: 1.5,
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF202020),
+        contentTextStyle: TextStyle(
+          fontFamily: 'VCR OSD Mono',
+          color: paper,
+          fontSize: 10,
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
 
     return MaterialApp(
       title: 'UserMods',
       debugShowCheckedModeBanner: false,
-      theme: theme.copyWith(
-        dividerColor: line,
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: raised,
-          labelStyle: const TextStyle(color: muted),
-          hintStyle: const TextStyle(color: muted),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(11),
-            borderSide: const BorderSide(color: line),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(11),
-            borderSide: const BorderSide(color: line),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(11),
-            borderSide: const BorderSide(color: Colors.white, width: 1.3),
-          ),
-        ),
-      ),
+      theme: theme,
       home: const UserModsShell(),
     );
   }
@@ -79,7 +117,8 @@ class UserModsShell extends StatefulWidget {
 
 class _UserModsShellState extends State<UserModsShell> {
   int _tab = 0;
-  static const _pages = <Widget>[
+
+  static const List<Widget> _pages = <Widget>[
     ProfilesPage(),
     ModsPage(),
     OptimizationPage(),
@@ -88,7 +127,7 @@ class _UserModsShellState extends State<UserModsShell> {
 
   void _openProfile() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ProfilePage()),
+      MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
     );
   }
 
@@ -99,42 +138,66 @@ class _UserModsShellState extends State<UserModsShell> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(17, 11, 12, 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(17, 12, 12, 12),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: line, width: .8)),
+              ),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       color: paper,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.extension_rounded, color: ink, size: 22),
+                    child: const Icon(Icons.extension_rounded, color: ink, size: 24),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 11),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('USERMODS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                        SizedBox(height: 2),
-                        Text('ANDROID MOD MANAGER', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
+                        Text(
+                          'USERMODS',
+                          style: TextStyle(
+                            color: paper,
+                            fontSize: 16,
+                            height: 1,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .8,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'EOUSER  /  ANDROID MOD MANAGER',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 7,
+                            letterSpacing: .35,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(
+                      color: raised,
                       border: Border.all(color: line),
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(7),
                     ),
-                    child: const Text('2.0', style: TextStyle(color: muted, fontSize: 9)),
+                    child: const Text(
+                      '2.1',
+                      style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900),
+                    ),
                   ),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: 'Conta e login do Among Us',
                     onPressed: _openProfile,
-                    icon: const Icon(Icons.person_outline, size: 22),
+                    icon: const Icon(Icons.account_circle_outlined, size: 23),
                   ),
                 ],
               ),
@@ -146,17 +209,34 @@ class _UserModsShellState extends State<UserModsShell> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        height: 70,
+        height: 72,
         backgroundColor: const Color(0xFF080808),
         indicatorColor: const Color(0xFF292929),
+        elevation: 0,
         selectedIndex: _tab,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.folder_open_outlined), selectedIcon: Icon(Icons.folder), label: 'Perfis'),
-          NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension), label: 'Mods'),
-          NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'Optimizar'),
-          NavigationDestination(icon: Icon(Icons.terminal_outlined), selectedIcon: Icon(Icons.terminal), label: 'Logs'),
+          NavigationDestination(
+            icon: Icon(Icons.folder_open_outlined, size: 20),
+            selectedIcon: Icon(Icons.folder, size: 20),
+            label: 'Perfis',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.extension_outlined, size: 20),
+            selectedIcon: Icon(Icons.extension, size: 20),
+            label: 'Mods',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.tune_outlined, size: 20),
+            selectedIcon: Icon(Icons.tune, size: 20),
+            label: 'Optimizar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.terminal_outlined, size: 20),
+            selectedIcon: Icon(Icons.terminal, size: 20),
+            label: 'Logs',
+          ),
         ],
       ),
     );
@@ -180,11 +260,30 @@ class PageHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(eyebrow.toUpperCase(), style: const TextStyle(color: muted, fontSize: 8, letterSpacing: 1.1)),
+        Text(
+          eyebrow.toUpperCase(),
+          style: const TextStyle(
+            color: muted,
+            fontSize: 8,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 7),
-        Text(title, style: const TextStyle(fontSize: 23, height: 1.1, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        Text(subtitle, style: const TextStyle(color: muted, fontSize: 10, height: 1.5)),
+        Text(
+          title,
+          style: const TextStyle(
+            color: paper,
+            fontSize: 23,
+            height: 1.08,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          subtitle,
+          style: const TextStyle(color: muted, fontSize: 10, height: 1.55),
+        ),
       ],
     );
   }
@@ -197,7 +296,7 @@ class Surface extends StatelessWidget {
   const Surface({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(15),
   });
 
   @override
@@ -207,8 +306,8 @@ class Surface extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: panel,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: line, width: .9),
       ),
       child: child,
     );
@@ -704,146 +803,116 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ink,
-      appBar: AppBar(title: const Text('CONTA / PERFIL')),
+      appBar: AppBar(title: const Text('CONTA DO JOGO')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 26),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         children: [
           const PageHeading(
-            eyebrow: 'Identidade',
-            title: 'Seu perfil',
-            subtitle: 'Login do Among Us e recursos de conta do UserMods.',
+            eyebrow: 'Conta e identidade',
+            title: 'Among Us',
+            subtitle: 'O acesso ao jogo é controlado pelo perfil Google Play do aparelho.',
           ),
-          const SizedBox(height: 17),
+          const SizedBox(height: 18),
           Surface(
+            padding: const EdgeInsets.all(17),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('AMONG US / GOOGLE PLAY', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
-                const SizedBox(height: 12),
-                const Row(
+                Row(
                   children: [
-                    CircleAvatar(backgroundColor: raised, child: Icon(Icons.person_outline, color: paper)),
-                    SizedBox(width: 10),
-                    Expanded(
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: raised,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.sports_esports_outlined, color: paper, size: 23),
+                    ),
+                    const SizedBox(width: 11),
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Conta do jogo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                          SizedBox(height: 4),
-                          Text('Importe o link gerado pela página oficial.', style: TextStyle(color: muted, fontSize: 8)),
+                          Text('LOGIN DO AMONG US', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                          SizedBox(height: 5),
+                          Text('GOOGLE PLAY', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .7)),
                         ],
                       ),
                     ),
+                    const Icon(Icons.arrow_forward_ios_rounded, color: muted, size: 15),
                   ],
                 ),
-                const SizedBox(height: 13),
+                const SizedBox(height: 15),
+                const Text(
+                  'O UserMods não substitui o login do jogo. O Among Us tenta entrar usando o perfil da plataforma ativo no Android.',
+                  style: TextStyle(color: muted, fontSize: 9, height: 1.55),
+                ),
+                const SizedBox(height: 15),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage())),
-                    icon: const Icon(Icons.login, size: 17),
-                    label: const Text('ABRIR LOGIN DO AMONG US'),
-                    style: FilledButton.styleFrom(backgroundColor: paper, foregroundColor: ink),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
+                    ),
+                    icon: const Icon(Icons.login_rounded, size: 17),
+                    label: const Text('CONFIGURAR CONTA DO JOGO'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: paper,
+                      foregroundColor: ink,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          const SupabaseAccountPanel(),
-          const SizedBox(height: 15),
-          const Surface(
-            child: Column(
+          const SizedBox(height: 11),
+          Surface(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('PRÉVIA DE PERFIL', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
-                SizedBox(height: 13),
-                Row(
-                  children: [
-                    CircleAvatar(backgroundColor: raised, child: Icon(Icons.person, color: Colors.white)),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text('Seu nome', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                              SizedBox(width: 5),
-                              Icon(Icons.verified, color: Colors.blueAccent, size: 16),
-                            ],
-                          ),
-                          SizedBox(height: 7),
-                          Wrap(
-                            spacing: 5,
-                            children: [
-                              ProfileTag(label: 'CRIADOR'),
-                              ProfileTag(label: 'DUAS CORES'),
-                            ],
-                          ),
-                        ],
+                const Icon(Icons.pause_circle_outline, color: muted, size: 21),
+                const SizedBox(width: 11),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SERVIÇOS ONLINE TEMPORARIAMENTE PAUSADOS',
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
                       ),
-                    ),
-                  ],
+                      SizedBox(height: 7),
+                      Text(
+                        'Login por e-mail, cadastro UserMods, solicitações CC e sincronização na nuvem foram retirados desta versão. Perfis e preferências locais continuam funcionando.',
+                        style: TextStyle(color: muted, fontSize: 8, height: 1.55),
+                      ),
+                    ],
+                  ),
                 ),
-                SizedBox(height: 10),
-                Text('Prévia visual. Selos e tags reais dependem de um serviço de autorização ativo.', style: TextStyle(color: muted, fontSize: 8, height: 1.5)),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           const Surface(
-            child: Text(
-              'Solicitações CC e sincronização online estão temporariamente indisponíveis enquanto o projeto Supabase estiver pausado.',
-              style: TextStyle(color: muted, fontSize: 9, height: 1.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class ProfileTag extends StatelessWidget {
-  final String label;
-  const ProfileTag({super.key, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF666666), Color(0xFF242424)]),
-        border: Border.all(color: Colors.white24),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
-    );
-  }
-}
-
-class SupabaseAccountPanel extends StatelessWidget {
-  const SupabaseAccountPanel({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Surface(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.pause_circle_outline, color: muted, size: 19),
-          SizedBox(width: 9),
-          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('SERVIÇOS ONLINE PAUSADOS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-                SizedBox(height: 5),
+                Text('PRIVACIDADE DA CONTA', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
+                SizedBox(height: 8),
                 Text(
-                  'O login comum do UserMods foi removido. Cadastro, login por e-mail e painel CC não fazem chamadas enquanto o backend estiver pausado.',
-                  style: TextStyle(color: muted, fontSize: 8, height: 1.5),
+                  'O UserMods não solicita senha Google, não captura credenciais e não salva links ou tokens de sessão. A confirmação do login deve ser feita no próprio Among Us.',
+                  style: TextStyle(color: paper, fontSize: 9, height: 1.55),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Center(
+            child: Text(
+              'EOUSER  •  USERMODS 2.1',
+              style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8),
             ),
           ),
         ],

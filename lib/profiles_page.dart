@@ -1,10 +1,19 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'virtual_environment_page.dart';
+
+const Color _profileInk = Color(0xFF050505);
+const Color _profilePanel = Color(0xFF111111);
+const Color _profileRaised = Color(0xFF1B1B1B);
+const Color _profileLine = Color(0xFF303030);
+const Color _profileMuted = Color(0xFF999999);
 
 class ProfilesPage extends StatefulWidget {
   const ProfilesPage({super.key});
+
   @override
   State<ProfilesPage> createState() => _ProfilesPageState();
 }
@@ -12,10 +21,18 @@ class ProfilesPage extends StatefulWidget {
 class _ProfilesPageState extends State<ProfilesPage> {
   static const _key = 'usermods_profiles_v1';
   static const _icons = <IconData>[
-    Icons.person, Icons.palette, Icons.flash_on, Icons.shield,
-    Icons.star, Icons.bolt, Icons.pets, Icons.rocket_launch,
-    Icons.diamond, Icons.sports_esports,
+    Icons.person,
+    Icons.palette,
+    Icons.flash_on,
+    Icons.shield,
+    Icons.star,
+    Icons.bolt,
+    Icons.pets,
+    Icons.rocket_launch,
+    Icons.diamond,
+    Icons.sports_esports,
   ];
+
   List<Map<String, dynamic>> _profiles = [];
   bool _loading = true;
 
@@ -30,7 +47,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
     final raw = prefs.getString(_key);
     if (raw != null) {
       try {
-        _profiles = (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _profiles = (jsonDecode(raw) as List)
+            .map((entry) => Map<String, dynamic>.from(entry as Map))
+            .toList();
       } catch (_) {
         _profiles = [];
       }
@@ -48,38 +67,89 @@ class _ProfilesPageState extends State<ProfilesPage> {
     int icon = (existing?['icon'] as int?) ?? 0;
     bool onePlayer = existing?['onePlayer'] as bool? ?? false;
     bool color = existing?['color'] as bool? ?? false;
+
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
-        title: Text(existing == null ? 'Novo perfil' : 'Editar perfil'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, maxLength: 28, decoration: const InputDecoration(labelText: 'Nome do perfil')),
-          const SizedBox(height: 12),
-          const Align(alignment: Alignment.centerLeft, child: Text('Ícone')),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: List.generate(_icons.length, (i) =>
-            ChoiceChip(selected: icon == i, label: Icon(_icons[i]), onSelected: (_) => refresh(() => icon = i)))),
-          const Divider(height: 24),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('OnePlayer'), value: onePlayer, onChanged: (v) => refresh(() => onePlayer = v)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Color'), value: color, onChanged: (v) => refresh(() => color = v)),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
-          FilledButton(onPressed: () {
-            final value = name.text.trim();
-            if (value.isEmpty) return;
-            Navigator.pop(dialogContext, {'name': value, 'icon': icon, 'onePlayer': onePlayer, 'color': color});
-          }, child: const Text('Salvar')),
-        ],
-      )),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(existing == null ? 'NOVO PERFIL' : 'EDITAR PERFIL'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  maxLength: 28,
+                  decoration: const InputDecoration(labelText: 'Nome do perfil'),
+                ),
+                const SizedBox(height: 13),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('ÍCONE', style: TextStyle(color: _profileMuted, fontSize: 8)),
+                ),
+                const SizedBox(height: 9),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(
+                    _icons.length,
+                    (i) => ChoiceChip(
+                      selected: icon == i,
+                      label: Icon(_icons[i], size: 17),
+                      onSelected: (_) => refresh(() => icon = i),
+                    ),
+                  ),
+                ),
+                const Divider(height: 25),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('OnePlayer', style: TextStyle(fontSize: 10)),
+                  value: onePlayer,
+                  onChanged: (value) => refresh(() => onePlayer = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Color', style: TextStyle(fontSize: 10)),
+                  value: color,
+                  onChanged: (value) => refresh(() => color = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CANCELAR'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = name.text.trim();
+                if (value.isEmpty) return;
+                Navigator.pop(dialogContext, <String, dynamic>{
+                  'name': value,
+                  'icon': icon,
+                  'onePlayer': onePlayer,
+                  'color': color,
+                });
+              },
+              child: const Text('SALVAR'),
+            ),
+          ],
+        ),
+      ),
     );
+
     name.dispose();
     if (result == null) return;
+
     setState(() {
       if (index == null) {
-        _profiles.add({...result, 'createdAt': DateTime.now().toIso8601String()});
+        _profiles.add(<String, dynamic>{
+          ...result,
+          'createdAt': DateTime.now().toIso8601String(),
+        });
       } else {
-        _profiles[index] = {..._profiles[index], ...result};
+        _profiles[index] = <String, dynamic>{..._profiles[index], ...result};
       }
     });
     await _save();
@@ -91,54 +161,97 @@ class _ProfilesPageState extends State<ProfilesPage> {
       if (profile['onePlayer'] == true) 'OnePlayer',
       if (profile['color'] == true) 'Color',
     ];
+
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF111111),
+      backgroundColor: _profilePanel,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const Icon(Icons.folder_special, color: Colors.white, size: 25),
-              const SizedBox(width: 10),
-              Expanded(child: Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
-            ]),
-            const SizedBox(height: 8),
-            const Text('Mods selecionados neste perfil', style: TextStyle(color: Colors.white60, fontSize: 12)),
-            const SizedBox(height: 10),
-            if (mods.isEmpty)
-              const Text('Nenhum mod selecionado.', style: TextStyle(color: Colors.white70))
-            else
-              Wrap(spacing: 8, children: mods.map((m) => Chip(label: Text(m), backgroundColor: const Color(0xFF252525))).toList()),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => VirtualEnvironmentPage(profileName: name, selectedMods: mods),
-                ));
-              },
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Iniciar'),
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
-            ),
-            const SizedBox(height: 8),
-            const Text('A inicialização real com DLLs ainda depende da integração do runtime Android.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10)),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.folder_special_outlined, color: Colors.white, size: 25),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              const Text('MODS SELECIONADOS', style: TextStyle(color: _profileMuted, fontSize: 8, letterSpacing: .8)),
+              const SizedBox(height: 11),
+              if (mods.isEmpty)
+                const Text('Nenhum mod selecionado.', style: TextStyle(color: Colors.white70, fontSize: 10))
+              else
+                Wrap(
+                  spacing: 7,
+                  children: mods.map((mod) => Chip(label: Text(mod))).toList(),
+                ),
+              const SizedBox(height: 17),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => VirtualEnvironmentPage(
+                        profileName: name,
+                        selectedMods: mods,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('INICIAR AMBIENTE'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 9),
+              const Text(
+                'O carregamento real de DLLs ainda depende de um runtime Android compatível.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white38, fontSize: 8, height: 1.5),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _delete(int index) async {
-    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Excluir perfil?'),
-      content: Text('O perfil "${_profiles[index]['name']}" será removido deste aparelho.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Excluir'))],
-    ));
+    final name = _profiles[index]['name']?.toString() ?? 'Perfil';
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('EXCLUIR PERFIL?'),
+        content: Text('O perfil "' + name + '" será removido deste aparelho.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCELAR'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('EXCLUIR'),
+          ),
+        ],
+      ),
+    );
     if (yes == true) {
       setState(() => _profiles.removeAt(index));
       await _save();
@@ -146,52 +259,186 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF080808),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
-      const Text('Perfis de Mods', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 5),
-      const Text('Crie configurações independentes com nome, ícone e mods selecionados.', style: TextStyle(color: Colors.white60)),
-      const SizedBox(height: 18),
-      FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Criar perfil')),
-      const SizedBox(height: 16),
-      if (_loading) const Center(child: CircularProgressIndicator())
-      else if (_profiles.isEmpty)
-        const Padding(padding: EdgeInsets.all(24), child: Text('Nenhum perfil criado ainda.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)))
-      else
-        ...List.generate(_profiles.length, (i) {
-          final p = _profiles[i];
-          final iconIndex = (p['icon'] as int? ?? 0).clamp(0, _icons.length - 1);
-          return Card(
-            color: const Color(0xFF151515),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _openProfile(p),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Row(children: [
-                  CircleAvatar(backgroundColor: const Color(0xFF292929), child: Icon(_icons[iconIndex], color: Colors.white)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p['name'] as String? ?? 'Perfil', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('OnePlayer: ${p['onePlayer'] == true ? 'Ativo' : 'Inativo'} • Color: ${p['color'] == true ? 'Ativo' : 'Inativo'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                  ])),
-                  PopupMenuButton<String>(
-                    onSelected: (v) { if (v == 'edit') _edit(existing: p, index: i); if (v == 'delete') _delete(i); },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Editar')),
-                      PopupMenuItem(value: 'delete', child: Text('Excluir')),
-                    ],
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _profileInk,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+          children: [
+            const Text(
+              'BIBLIOTECA LOCAL',
+              style: TextStyle(color: _profileMuted, fontSize: 8, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'Perfis',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.1),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Organize combinações de mods em perfis separados.',
+              style: TextStyle(color: _profileMuted, fontSize: 10, height: 1.5),
+            ),
+            const SizedBox(height: 17),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: _profilePanel,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: _profileLine),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _profileRaised,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.folder_copy_outlined, size: 20),
                   ),
-                  const Icon(Icons.chevron_right, color: Colors.white54),
-                ]),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _profiles.length.toString().padLeft(2, '0'),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                        const Text(
+                          'PERFIS NESTE APARELHO',
+                          style: TextStyle(color: _profileMuted, fontSize: 7, letterSpacing: .4),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => _edit(),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text('CRIAR'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        }),
-      const SizedBox(height: 12),
-      const Text('Toque em um perfil para conferir os mods e iniciar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
-    ])),
-  );
+            const SizedBox(height: 19),
+            const Text(
+              'SEUS PERFIS',
+              style: TextStyle(color: _profileMuted, fontSize: 8, letterSpacing: 1),
+            ),
+            const SizedBox(height: 10),
+            if (_loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              )
+            else if (_profiles.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 27),
+                decoration: BoxDecoration(
+                  color: _profilePanel,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: _profileLine),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(Icons.folder_open_outlined, color: _profileMuted, size: 28),
+                    SizedBox(height: 10),
+                    Text('Nenhum perfil criado', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 5),
+                    Text(
+                      'Crie seu primeiro perfil para organizar os mods.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _profileMuted, fontSize: 9, height: 1.5),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...List.generate(_profiles.length, (index) {
+                final profile = _profiles[index];
+                final rawIndex = profile['icon'] as int? ?? 0;
+                final iconIndex = rawIndex.clamp(0, _icons.length - 1).toInt();
+                final activeMods = <String>[
+                  if (profile['onePlayer'] == true) 'OnePlayer',
+                  if (profile['color'] == true) 'Color',
+                ];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Material(
+                    color: _profilePanel,
+                    borderRadius: BorderRadius.circular(15),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(15),
+                      onTap: () => _openProfile(profile),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(13, 13, 7, 13),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(color: _profileLine),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 43,
+                              height: 43,
+                              decoration: BoxDecoration(
+                                color: _profileRaised,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(_icons[iconIndex], color: Colors.white, size: 21),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profile['name'] as String? ?? 'Perfil',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    activeMods.isEmpty ? 'SEM MODS SELECIONADOS' : activeMods.join('  •  ').toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: _profileMuted, fontSize: 7),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'edit') _edit(existing: profile, index: index);
+                                if (value == 'delete') _delete(index);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'edit', child: Text('Editar')),
+                                PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                              ],
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: _profileMuted, size: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
 }
