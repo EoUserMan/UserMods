@@ -42,7 +42,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     setState(() {
       _savedLink = saved;
       _linkStatus = saved == null ? 'Nenhum link de conta recebido neste aparelho.'
-        : 'Link oficial salvo com segurança. Validade não verificada.';
+        : 'Google Play login salvo, como no fluxo do Starlight. Validade não verificada.';
     });
   }
   Future<void> _consumeSharedLink() async {
@@ -58,7 +58,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _savedLink = shared.trim();
-        _linkStatus = 'Link oficial recebido e armazenado com segurança. A validade da sessão não foi verificada.';
+        _linkStatus = 'Google Play login salvo com segurança. A validade da sessão ainda não foi verificada.';
       });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link oficial recebido com segurança.')));
     } on PlatformException catch (e) {
@@ -141,10 +141,10 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               onPressed: _openAccountManager, icon: const Icon(Icons.open_in_new_rounded, size: 17),
-              label: const Text('ABRIR PÁGINA OFICIAL'),
+              label: const Text('LOGIN COM GOOGLE PLAY'),
               style: FilledButton.styleFrom(backgroundColor: paper, foregroundColor: ink, padding: const EdgeInsets.symmetric(vertical: 14)))),
             const SizedBox(height: 9),
-            const Text('Na página da Innersloth, conclua o vínculo com Google Play. Depois use Compartilhar e escolha UserMods para enviar o link de retorno.',
+            const Text('Na página oficial, escolha Merge Google Play e conclua a vinculação. Depois toque em Compartilhar e selecione UserMods, como no fluxo do Starlight.',
               style: TextStyle(color: muted, fontSize: 8, height: 1.55)),
           ]),
         ),
