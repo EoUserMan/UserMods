@@ -9,7 +9,7 @@ class AccountPage extends StatefulWidget {
   State<AccountPage> createState() => _AccountPageState();
 }
 class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
-  static const MethodChannel _game = MethodChannel('com.eouser.usermods/amongus');
+  static const MethodChannel _game = MethodChannel('com.eouser.usermods/among');
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
   static const String _sessionKey = 'innersloth_account_link';
   static final Uri _accountUri = Uri.https('accounts.innersloth.com', '/', const {'store': 'google'});
