@@ -411,6 +411,7 @@ def main() -> None:
         if not license_path.is_file():
             raise SystemExit("Pinned FusionCore source did not include its GPL-3.0 license")
         shutil.copy2(license_path, MODULE / "FUSIONCORE-LICENSE.txt")
+        shutil.copy2(license_path, MODULE / "src/main/assets/FUSIONCORE-LICENSE.txt")
 
         install_module_manifest()
         patch_runtime_sources()
