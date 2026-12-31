@@ -244,7 +244,7 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
                     ),
                   )
                 : Icon(
-                    [Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.groups_rounded, Icons.speed_rounded, Icons.terminal_rounded][_tab],
+                    [Icons.tune_rounded, Icons.folder_copy_outlined, Icons.apps_outlined, Icons.groups_rounded, Icons.speed_rounded, Icons.terminal_rounded][_tab],
                     color: paper,
                     size: 22,
                   )),
