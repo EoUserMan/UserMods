@@ -74,6 +74,60 @@ class MainActivity : FlutterActivity() {
                             result.error("INPUT_DEVICE_CHECK_FAILED", error.message, null)
                         }
                     }
+                    "showNotification" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                result.success(false)
+                            } else {
+                                val args = call.arguments as? Map<*, *>
+                                val title = args?.get("title")?.toString()?.take(80) ?: "UserMods"
+                                val body = args?.get("body")?.toString()?.take(220) ?: "Há uma novidade no UserMods."
+                                val notificationId = (args?.get("id"] as? Number)?.toInt() ?: 7311)
+                                val channelId = "usermods_community"
+                                val manager = getSystemService(NotificationManager::class.java)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    val channel = NotificationChannel(
+                                        channelId,
+                                        "Jogar comigo",
+                                        NotificationManager.IMPORTANCE_DEFAULT
+                                    )
+                                    channel.description = "Avisos de salas e chamadas da fila EoUser-BR"
+                                    manager.createNotificationChannel(channel)
+                                }
+                                val openIntent = Intent(this, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                }
+                                val pendingIntent = PendingIntent.getActivity(
+                                    this,
+                                    notificationId,
+                                    openIntent,
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                                val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    Notification.Builder(this, channelId)
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    Notification.Builder(this).setPriority(Notification.PRIORITY_DEFAULT)
+                                }
+                                val notification = builder
+                                    .setSmallIcon(applicationInfo.icon)
+                                    .setContentTitle(title)
+                                    .setContentText(body)
+                                    .setStyle(Notification.BigTextStyle().bigText(body))
+                                    .setContentIntent(pendingIntent)
+                                    .setAutoCancel(true)
+                                    .build()
+                                manager.notify(notificationId, notification)
+                                result.success(true)
+                            }
+                        } catch (error: SecurityException) {
+                            result.success(false)
+                        } catch (error: Exception) {
+                            result.error("NOTIFICATION_FAILED", error.message, null)
+                        }
+                    }
                     "requestNotificationPermission" -> {
                         if (Build.VERSION.SDK_INT < 33 ||
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
