@@ -296,11 +296,11 @@ class MainActivity : FlutterActivity() {
 
     private fun readGameLoginCallback(source: Intent?): String? {
         if (source?.action != loginAction) return null
-        val callbackUri = source.dataString?.takeIf { it.isNotBlank() }
-            ?: source.getStringExtra(CustomTabsIntent.EXTRA_URL)
-            ?: source.getParcelableExtra<Uri>(CustomTabsIntent.EXTRA_URL)?.toString()
-            ?: source.getStringExtra(Intent.EXTRA_TEXT)
-        val value = callbackUri?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        // Custom Tabs anexa a URL da página atual em Intent.data ao
+        // disparar o PendingIntent do botão de ação.
+        val value = source.dataString?.trim()?.takeIf { it.isNotEmpty() }
+            ?: source.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
         if (!loginRequestActive()) return null
         val uri = Uri.parse(value)
         val mergeError = uri.path == "/merge-error"
