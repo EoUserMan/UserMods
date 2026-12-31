@@ -117,7 +117,10 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
             : 'Modo convidado. Solicitando abertura do Among Us...';
       });
 
-      await GameAccountService.launchGame(\n        selectedMods: widget.selectedMods,\n        importedDllPaths: widget.importedDllPaths,\n      );
+      await GameAccountService.launchGame(
+        selectedMods: widget.selectedMods,
+        importedDllPaths: widget.importedDllPaths,
+      );
       if (!mounted) return;
       setState(() {
         _status = 'Comando para iniciar o runtime Android enviado.';
