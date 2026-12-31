@@ -19,7 +19,6 @@ import android.view.InputDevice
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import dev.allofus.fusioncore.BootstrapActivity
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.eouser.usermods/among"
@@ -130,14 +129,17 @@ class MainActivity : FlutterActivity() {
                             val importedDllPaths = (args?.get("importedDllPaths") as? List<*>)
                                 ?.mapNotNull { it?.toString()?.takeIf { value -> value.isNotBlank() } }
                                 ?: emptyList()
-                            val runtimeIntent = Intent(this, BootstrapActivity::class.java).apply {
-                                putExtra(BootstrapActivity.EXTRA_TARGET_PACKAGE, amongUsPackage)
+                            val runtimeIntent = Intent().setClassName(
+                                this,
+                                "dev.allofus.fusioncore.BootstrapActivity"
+                            ).apply {
+                                putExtra("target_package", amongUsPackage)
                                 putStringArrayListExtra(
-                                    BootstrapActivity.EXTRA_SELECTED_MODS,
+                                    "usermods_selected_mods",
                                     ArrayList(selectedMods)
                                 )
                                 putStringArrayListExtra(
-                                    BootstrapActivity.EXTRA_IMPORTED_DLL_PATHS,
+                                    "usermods_imported_dll_paths",
                                     ArrayList(importedDllPaths)
                                 )
                             }
