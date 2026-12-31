@@ -21,6 +21,8 @@ class CommunityPage extends StatefulWidget {
 
 class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserver {
   static const _secure = FlutterSecureStorage();
+  static const _integrationEnabledKey = 'eouserbr_integration_enabled';
+  static const _integrationRemovedKey = 'eouserbr_integration_removed';
   static const _tokenKey = 'eouserbr_site_identity_token';
   static const _bridge = MethodChannel('com.eouser.usermods/among');
   final _roomCode = TextEditingController();
@@ -65,8 +67,15 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   }
 
   Future<Map<String, dynamic>> _request(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
-    final token = _token;
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool(_integrationEnabledKey) ?? true;
+    final removed = prefs.getBool(_integrationRemovedKey) ?? false;
+    if (!enabled || removed) {
+      throw Exception('A integração EoUser-BR está desativada ou foi removida neste aparelho.');
+    }
+    final token = await _secure.read(key: _tokenKey);
     if (token == null || token.isEmpty) throw Exception('Conecte sua conta EoUser-BR primeiro.');
+    _token = token;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final request = await client.openUrl(method, Uri.parse(_communityApi + path)).timeout(const Duration(seconds: 10));
