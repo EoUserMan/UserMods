@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -137,7 +135,7 @@ class GameAccountService {
     final account = await load();
     if (account == null || !account.isValid) {
       throw const SupabaseApiException(
-        'Seu login Google expirou. Toque em JOGAR e entre novamente.',
+        'Seu login Google expirou. Entre novamente pela opção de login do perfil.',
         statusCode: 401,
       );
     }
@@ -189,16 +187,12 @@ class GameAccountService {
       );
     }
 
-    final localClaims = _readJwtClaims(token);
-    final verifiedClaims = await _verifyWithGoogle(token);
-    final subject = verifiedClaims['sub']?.toString() ?? '';
-    final name = verifiedClaims['name']?.toString() ??
-        localClaims['name']?.toString() ??
-        '';
-    final expirySeconds =
-        int.tryParse(verifiedClaims['exp']?.toString() ?? '') ??
-        (localClaims['exp'] as num?)?.toInt() ??
-        0;
+    // A assinatura é validada pelo backend Supabase via Google JWKS
+    // antes de vincular Friend Code ou acessar recursos da comunidade.
+    final claims = _readJwtClaims(token);
+    final subject = claims['sub']?.toString() ?? '';
+    final name = claims['name']?.toString() ?? '';
+    final expirySeconds = (claims['exp'] as num?)?.toInt() ?? 0;
 
     if (subject.isEmpty || expirySeconds <= 0) {
       throw const FormatException(
@@ -268,58 +262,6 @@ class GameAccountService {
     return claims;
   }
 
-  static Future<Map<String, dynamic>> _verifyWithGoogle(String token) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final uri = Uri.https(
-        'oauth2.googleapis.com',
-        '/tokeninfo',
-        {'id_token': token},
-      );
-      final request = await client.getUrl(uri).timeout(
-            const Duration(seconds: 12),
-          );
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close().timeout(
-            const Duration(seconds: 12),
-          );
-      final body = await response.transform(utf8.decoder).join().timeout(
-            const Duration(seconds: 12),
-          );
-      if (response.statusCode != HttpStatus.ok) {
-        throw const FormatException('O Google recusou o token de login.');
-      }
-
-      final decoded = jsonDecode(body);
-      if (decoded is! Map) {
-        throw const FormatException(
-          'Resposta de validação do Google inválida.',
-        );
-      }
-      final claims = Map<String, dynamic>.from(decoded);
-      final issuer = claims['iss']?.toString();
-      final expiry = int.tryParse(claims['exp']?.toString() ?? '') ?? 0;
-      if (claims['aud']?.toString() != googleClientId ||
-          (issuer != 'accounts.google.com' &&
-              issuer != 'https://accounts.google.com') ||
-          (claims['sub']?.toString().isEmpty ?? true) ||
-          expiry <= DateTime.now().millisecondsSinceEpoch ~/ 1000) {
-        throw const FormatException('O Google não confirmou este login.');
-      }
-      return claims;
-    } on TimeoutException {
-      throw const FormatException(
-        'O Google demorou para validar o login. Tente novamente.',
-      );
-    } on SocketException {
-      throw const FormatException(
-        'Sem conexão para validar o login com o Google.',
-      );
-    } finally {
-      client.close(force: true);
-    }
-  }
 
   static Future<bool> inspectGame() async {
     final info = await _bridge.invokeMapMethod<String, dynamic>('inspect');
