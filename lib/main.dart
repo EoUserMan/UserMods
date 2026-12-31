@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'account_page.dart';
+import 'game_account_service.dart';
 import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'panel_page.dart';
@@ -116,8 +116,10 @@ class UserModsShell extends StatefulWidget {
   @override
   State<UserModsShell> createState() => _UserModsShellState();
 }
-class _UserModsShellState extends State<UserModsShell> {
+class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserver {
   int _tab = 0;
+  bool _openingGame = false;
+  bool _handlingLoginCallback = false;
   static const List<Widget> _pages = [
     UserModsPanelPage(), ProfilesPage(), ModsPage(), CommunityPage(), OptimizationPage(), LogsPage()
   ];
@@ -132,10 +134,97 @@ class _UserModsShellState extends State<UserModsShell> {
     'Preferências de desempenho do UserMods.',
     'Diagnóstico e atividade do aplicativo.',
   ];
-  void _openAccount() => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeGameLoginCallback());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _consumeGameLoginCallback();
+  }
+
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+
+  Future<void> _playGame() async {
+    if (_openingGame) return;
+    setState(() => _openingGame = true);
+    try {
+      if (!await GameAccountService.inspectGame()) {
+        throw const FormatException('Instale o Among Us antes de jogar.');
+      }
+
+      final login = await GameAccountService.load();
+      if (login == null || !login.isValid) {
+        await GameAccountService.markPlayAfterLogin();
+        final remembered = login?.subject ??
+            await GameAccountService.rememberedSubject();
+        await GameAccountService.openLogin(loginHint: remembered);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Faça login no site oficial e toque em “Usar este login” para continuar.'),
+            ),
+          );
+        }
+        return;
+      }
+
+      await GameAccountService.launchGame();
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Não foi possível iniciar o login.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingGame = false);
+    }
+  }
+
+  Future<void> _consumeGameLoginCallback() async {
+    if (_handlingLoginCallback) return;
+    _handlingLoginCallback = true;
+    try {
+      final callback = await GameAccountService.consumeLoginCallback();
+      if (callback == null || callback.trim().isEmpty) return;
+
+      final account = await GameAccountService.acceptLoginCallback(callback);
+      if (mounted) {
+        final displayName = account.name.isEmpty ? 'conta Google' : account.name;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Login oficial confirmado: $displayName.')),
+        );
+      }
+
+      if (await GameAccountService.consumePlayAfterLogin()) {
+        await GameAccountService.launchGame();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível validar o login: $error')),
+        );
+      }
+    } finally {
+      _handlingLoginCallback = false;
+    }
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ink,
@@ -161,10 +250,21 @@ class _UserModsShellState extends State<UserModsShell> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
             icon: const Icon(Icons.settings_outlined, size: 20)),
           const SizedBox(width: 4),
-          IconButton(tooltip: 'Conta do Among Us', onPressed: _openAccount,
-            style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-            icon: const Icon(Icons.person_outline_rounded, size: 20)),
+          const SizedBox(width: 5),
+          FilledButton.icon(
+            onPressed: _openingGame ? null : _playGame,
+            icon: _openingGame
+                ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow_rounded, size: 17),
+            label: Text(_openingGame ? '...' : 'JOGAR'),
+            style: FilledButton.styleFrom(
+              backgroundColor: paper,
+              foregroundColor: ink,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+            ),
+          ),
         ]),
       ),
       Container(
@@ -766,59 +866,3 @@ class _LogsPageState extends State<LogsPage> {
     );
   }
 }
-
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: ink,
-    appBar: AppBar(title: const Text('CONTA DO JOGO'),
-      leading: IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back_rounded))),
-    body: ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 28), children: [
-      const PageHeading(eyebrow: 'Identidade / plataforma', title: 'Among Us',
-        subtitle: 'Gerencie o vínculo oficial da conta do jogo neste aparelho.'),
-      const SizedBox(height: 17),
-      Surface(padding: const EdgeInsets.all(17), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(width: 45, height: 45, decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.sports_esports_rounded, color: ink, size: 24)),
-          const SizedBox(width: 12),
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CONTA GOOGLE PLAY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-            SizedBox(height: 5),
-            Text('AUTENTICAÇÃO OFICIAL', style: TextStyle(color: muted, fontSize: 7, letterSpacing: .7)),
-          ])),
-          const Icon(Icons.verified_user_outlined, color: paper, size: 21),
-        ]),
-        const SizedBox(height: 14),
-        const Text('A conta é autenticada pelo Among Us e pelo Google Play Games. O UserMods não pede sua senha Google.',
-          style: TextStyle(color: muted, fontSize: 9, height: 1.55)),
-        const SizedBox(height: 15),
-        SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountPage())),
-          icon: const Icon(Icons.link_rounded, size: 17), label: const Text('CONFIGURAR CONTA DO AMONG US'),
-          style: FilledButton.styleFrom(backgroundColor: paper, foregroundColor: ink, padding: const EdgeInsets.symmetric(vertical: 14)))),
-      ])),
-      const SizedBox(height: 11),
-      const Surface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.pause_circle_outline_rounded, color: muted, size: 21), SizedBox(width: 11),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SERVIÇOS ONLINE PAUSADOS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-          SizedBox(height: 7),
-          Text('O backend Supabase do UserMods está desativado nesta versão. Cadastro, login por e-mail, solicitações CC e sincronização na nuvem não são iniciados. Perfis e preferências locais continuam disponíveis.',
-            style: TextStyle(color: muted, fontSize: 8, height: 1.55)),
-        ])),
-      ])),
-      const SizedBox(height: 11),
-      const Surface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('SEGURANÇA', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8)),
-        SizedBox(height: 8),
-        Text('O UserMods só aceita links compartilhados do domínio oficial accounts.innersloth.com e guarda o link recebido no armazenamento seguro do Android. A validade da sessão não pode ser confirmada localmente.',
-          style: TextStyle(color: paper, fontSize: 9, height: 1.55)),
-      ])),
-      const SizedBox(height: 18),
-      const Center(child: Text('EOUSER  /  USERMODS 2.4.0', style: TextStyle(color: muted, fontSize: 8, letterSpacing: .8))),
-    ]),
-  );
-}
-
