@@ -337,6 +337,8 @@ def patch_runtime_sources() -> None:
                 int count;
                 while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
                 out.flush();
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("Could not install the UserMods runtime smoke-test plugin", e);
             }
         }
         ArrayList<String> selectedMods = getIntent().getStringArrayListExtra(EXTRA_SELECTED_MODS);
