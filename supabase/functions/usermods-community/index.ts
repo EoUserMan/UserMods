@@ -52,6 +52,7 @@ async function isStaff(db: any, sub: string, ownerSub: string): Promise<boolean>
     .from("usermods_moderators")
     .select("moderator_sub")
     .eq("moderator_sub", sub)
+    .eq("assigned_by", ownerSub)
     .eq("active", true)
     .maybeSingle();
   if (error) throw error;
@@ -144,6 +145,7 @@ async function state(db: any, account: Account) {
   const { data: moderatorRows, error: moderatorsError } = await db
     .from("usermods_moderators")
     .select("moderator_sub")
+    .eq("assigned_by", room.owner_sub)
     .eq("active", true);
   if (moderatorsError) throw moderatorsError;
 
@@ -230,7 +232,7 @@ async function state(db: any, account: Account) {
     currentCallerName: currentProfile?.display_name ?? currentProfile?.friend_code ?? "",
     callSecondsRemaining: secondsRemaining,
     needsManualFallback: current?.status === "needs_help",
-    isOwner: room.owner_sub === account.google_sub || account.role === "owner",
+    isOwner: room.owner_sub === account.google_sub,
     isModerator: room.owner_sub === account.google_sub || !!myModerator,
     moderators: (moderatorRows ?? []).map((row: any) =>
       profiles.get(row.moderator_sub)?.friend_code ?? row.moderator_sub
