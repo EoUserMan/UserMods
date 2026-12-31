@@ -536,31 +536,96 @@ class _ModsPageState extends State<ModsPage> {
     );
   }
 
-  Widget _mod(String name, String description, IconData icon, String state) {
-    return Surface(
-      child: Row(
-        children: [
+  void _showModDetails(String name, String description, IconData icon) {
+    final isOnePlayer = name == 'OnePlayer';
+    final details = isOnePlayer
+        ? 'Mod planejado para oferecer uma experiência de partida individual. A proposta é permitir jogar em um formato solo, sem depender de uma sala com outros participantes.'
+        : 'Mod planejado para personalização de cores no Among Us. A proposta é ampliar as opções visuais de cores disponíveis ao jogador.';
+    final features = isOnePlayer
+        ? const ['Categoria: Jogabilidade', 'Foco: experiência individual', 'Disponibilidade: em planejamento']
+        : const ['Categoria: Personalização', 'Foco: cores dos jogadores', 'Disponibilidade: em planejamento'];
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        title: Row(children: [
           Container(
-            width: 41,
-            height: 41,
-            decoration: BoxDecoration(color: raised, borderRadius: BorderRadius.circular(9)),
-            child: Icon(icon, color: paper, size: 21),
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: raised, borderRadius: BorderRadius.circular(11)),
+            child: Icon(icon, color: paper, size: 22),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(description, style: const TextStyle(color: muted, fontSize: 9)),
-                const SizedBox(height: 6),
-                Text(state, style: const TextStyle(color: Colors.white70, fontSize: 8)),
-              ],
-            ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+        ]),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(details, style: const TextStyle(color: paper, fontSize: 11, height: 1.55)),
+              const SizedBox(height: 17),
+              const Text('INFORMAÇÕES', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
+              const SizedBox(height: 9),
+              ...features.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline, size: 14, color: muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(item, style: const TextStyle(color: paper, fontSize: 10))),
+                ]),
+              )),
+              const SizedBox(height: 8),
+              const Text(
+                'Este mod ainda não pode ser ativado. A integração do carregador de mods compatível com Android precisa ser concluída antes que a ativação funcione.',
+                style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+              ),
+            ],
           ),
-          const Icon(Icons.chevron_right, color: muted, size: 18),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('FECHAR')),
+          FilledButton(
+            onPressed: null,
+            child: const Text('AINDA NÃO DISPONÍVEL'),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _mod(String name, String description, IconData icon, String state) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showModDetails(name, description, icon),
+      child: Surface(
+        child: Row(
+          children: [
+            Container(
+              width: 41,
+              height: 41,
+              decoration: BoxDecoration(color: raised, borderRadius: BorderRadius.circular(9)),
+              child: Icon(icon, color: paper, size: 21),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(description, style: const TextStyle(color: muted, fontSize: 9)),
+                  const SizedBox(height: 6),
+                  Text(state, style: const TextStyle(color: Colors.white70, fontSize: 8)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: muted, size: 18),
+          ],
+        ),
       ),
     );
   }
