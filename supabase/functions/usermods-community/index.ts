@@ -208,6 +208,7 @@ async function state(db: any, account: Account) {
   const { data: myModerator } = await db.from("usermods_moderators")
     .select("moderator_sub")
     .eq("moderator_sub", account.google_sub)
+    .eq("assigned_by", room.owner_sub)
     .eq("active", true)
     .maybeSingle();
 
