@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'friend_code_page.dart';
 import 'game_account_service.dart';
+import 'supabase_api.dart';
 
 const _ink = Color(0xFF050505), _surface = Color(0xFF111111), _raised = Color(0xFF1B1B1B);
 const _line = Color(0xFF303030), _muted = Color(0xFF999999), _paper = Color(0xFFF4F4F4);
@@ -174,8 +176,6 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   Future<void> _launchGame() async {
     try {
       await GameAccountService.launchGame();
-      const opened = true;
-      if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Among Us não foi encontrado.')));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível abrir Among Us nesta versão.')));
     }
