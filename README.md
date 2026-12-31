@@ -33,7 +33,7 @@ A tela Jogar Comigo usa as Edge Functions do Supabase, sem depender da API do Eo
 - Denúncias e histórico de moderação ficam no Supabase.
 - O app consulta o estado da fila periodicamente e pode notificar quando uma sala abre, conforme as preferências locais.
 
-A entrada no lobby e a confirmação de que a pessoa entrou continuam manuais. Esta branch ainda não possui o plugin/runtime no processo do Among Us que faria a leitura automática do Friend Code, entregaria o token ao jogo e automatizaria a entrada no código da sala.
+A entrada no lobby e a confirmação de que a pessoa entrou continuam manuais. O runtime Android IL2CPP está sendo integrado nesta branch para inicializar o BepInEx dentro do processo do Among Us; essa integração ainda depende do build e de teste em aparelho antes de ser considerada funcional.
 
 ## Supabase
 
@@ -50,11 +50,21 @@ A tabela legada `eouser_site_identities` e os três registros existentes foram p
 
 ## Limitações do jogo
 
-- O botão JOGAR valida o login no site da Innersloth e abre o Among Us instalado.
-- Ainda não há o plugin Android/FusionCore equivalente ao CriCriConta para entregar o token ao processo do jogo.
-- A extração automática do Friend Code e a entrada automática no lobby dependem desse runtime.
+- A inicialização dos perfis passa pelo bootstrap Android baseado no FusionCore, em vez de abrir o jogo diretamente.
+- O build prepara o BepInEx Fusion, o .NET ARM64, as bibliotecas nativas e os hooks do Unity IL2CPP.
+- Um plugin de diagnóstico mínimo é empacotado para registrar `USERMODS_ANDROID_RUNTIME_SMOKE_TEST: PLUGIN_LOADED` no `LogOutput.log`. Esse marcador só comprova a inicialização do plugin quando aparecer no log do jogo.
+- As DLLs importadas são copiadas para `BepInEx/plugins` depois de validação básica de PE/.NET. Isso não garante compatibilidade de APIs, dependências ou hooks do mod.
+- São esperadas DLLs gerenciadas compatíveis com o runtime Android/IL2CPP. DLLs nativas de Windows e plugins que dependem de APIs exclusivas do PC não são convertidos automaticamente.
+- O runtime é ARM64 e depende da versão do Unity/IL2CPP do jogo; o primeiro APK ainda precisa ser testado no aparelho.
 - FPS, mouse, HUD e outras opções do painel são preferências do UserMods; não são aplicadas silenciosamente às configurações internas do Among Us.
-- Importar uma DLL não garante que ela seja compatível nem que seja carregada pelo runtime Android.
+
+## Runtime Android IL2CPP
+
+A branch integra o FusionCore do projeto All Of Us Mods como módulo Android e fixa a origem no commit `37cd79c057a3807d885f9010a7ec1d9a54f2c2fa`. O código é obtido durante o workflow de build, e a licença GPL-3.0 upstream é preservada em `android/fusioncore/FUSIONCORE-LICENSE.txt` dentro do workspace de build.
+
+O workflow também compila um plugin de diagnóstico `.NET Standard 2.0` contra as assemblies BepInEx do runtime. Ele não altera partidas: apenas escreve um marcador no log quando BepInEx chama `Load()`.
+
+O uso e a redistribuição do runtime FusionCore devem respeitar a GPL-3.0 e os avisos de terceiros. O runtime não torna DLLs Windows universalmente compatíveis com Android.
 
 ## Build
 
