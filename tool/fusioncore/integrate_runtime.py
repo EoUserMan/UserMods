@@ -78,9 +78,10 @@ def configure_gradle() -> None:
         raise SystemExit("Could not determine Flutter's Android Gradle Plugin and Kotlin plugin versions")
 
     module_build = f'''plugins {{
-    id("com.android.library") version "{agp.group(1)}"
-    id("org.jetbrains.kotlin.android") version "{kotlin.group(1)}"
-    id("org.jetbrains.kotlin.plugin.parcelize") version "{kotlin.group(1)}"
+    // Reuse plugin versions already resolved by Flutter's root Android build.
+    id("com.android.library")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.parcelize")
     id("com.google.protobuf") version "0.10.0"
 }}
 
