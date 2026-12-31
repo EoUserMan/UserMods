@@ -1,25 +1,46 @@
-# Autenticação do UserMods
+# Supabase — UserMods
 
-O UserMods não possui cadastro nem conta própria. A identidade usada para jogar é a conta Google vinculada ao Among Us pelo site oficial da Innersloth.
+Projeto Supabase: `esbykzqgrdfpivanbzui`.
 
-## Login oficial do Among Us
+O UserMods não mantém conta ou senha própria. A identidade é baseada no login Google usado pelo Among Us no site oficial da Innersloth.
 
-1. Ao tocar em **JOGAR** sem uma sessão válida, o app abre o fluxo Google usado por `accounts.innersloth.com`.
-2. O navegador exibe a ação **Usar este login** na barra do Custom Tab. Ao tocá-la, o navegador devolve o endereço oficial diretamente ao UserMods.
-3. O app valida o domínio e consulta o endpoint de validação do Google para confirmar o ID token, o público e a expiração.
-4. O token e os dados mínimos da conta ficam no armazenamento seguro local do Android.
-5. Enquanto a sessão estiver válida, **JOGAR** abre o Among Us. Quando expirar, o botão abre o login novamente, indica a conta Google anterior por `login_hint` e, após a confirmação, retoma a abertura do jogo.
+## Fluxo de login e vínculo
 
-O login não solicita a senha Google dentro do UserMods. O app não recebe a senha.
+1. O app abre `accounts.innersloth.com`.
+2. O usuário entra com a conta Google vinculada ao Among Us e toca em **Usar este login**.
+3. O app aceita apenas o endereço HTTPS do domínio oficial, valida o ID token no Google e guarda a sessão no Android Keystore por `flutter_secure_storage`.
+4. Na primeira utilização, o usuário digita o Friend Code.
+5. O app envia o token Google e o Friend Code para a Edge Function `link-game-account`.
+6. A função valida novamente o ID token no Google, associa o Friend Code ao `sub` Google e rejeita Friend Codes já vinculados a outra conta.
 
-## Limite da integração atual
+A função `link-game-account` utiliza a tabela `usermods_game_accounts`. A chave publishable fica no app; a chave privilegiada é lida apenas dentro da Edge Function.
 
-Esta implementação cobre o fluxo do site, o retorno ao app, a validação da sessão e a renovação antes de abrir o jogo. Ela ainda não injeta o ID token no processo do Among Us: o repositório atual não contém o bootstrap/runtime Android nem um plugin equivalente ao `CriCriConta.dll` que entrega a credencial ao jogo. Portanto, não se deve considerar o login Google dentro do jogo concluído apenas porque o site confirmou a conta.
+## Proprietário
 
-O Friend Code também ainda não é lido automaticamente pelo jogo nem enviado ao Supabase. No código de referência do CriCri Mods, ele é lido dentro do processo do jogo por `DestroyableSingleton<EOSManager>.Instance.FriendCode` (veja [AmigosCricriBr.cs](https://github.com/Cricri124/CriCri-Mods/blob/main/embutidos/CriCriServidor/src/AmigosCricriBr.cs)). O UserMods ainda não carrega um runtime/plugin equivalente; a tela atual abre o Among Us original. Por isso essa leitura automática é a próxima integração necessária. O app não pede que o usuário digite esse código.
+O Friend Code configurado no servidor é `closesense#5474`. A primeira conta Google que vincular esse código recebe o papel `owner`; o índice único impede um segundo vínculo do mesmo Friend Code.
 
-## Supabase
+**Importante:** Friend Code não é segredo. Faça a primeira vinculação com a conta Google do proprietário antes de distribuir o APK. O registro legado de `eouser_site_identities` não contém um vínculo Google/email confirmado que permita migrar automaticamente a propriedade.
 
-O login Google do Among Us não é uma conta UserMods nem substitui a autenticação do backend. O cliente Supabase continua desconectado nesta versão; nenhuma chave `service_role` é colocada no APK. Preservei a tabela existente e adicionei o índice único `eouser_site_identities_friend_code_normalized_uidx`, que impede códigos duplicados após remover espaços externos e ignorar diferenças entre maiúsculas/minúsculas. Os três registros existentes foram preservados. Depois que o runtime fornecer o Friend Code, a vinculação poderá ser feita por uma operação protegida no backend.
+## Comunidade
 
-As migrações e Edge Functions em `supabase/` permanecem versionadas no repositório. Não são apagadas por esta implementação.
+A Edge Function `usermods-community` trata:
+- estado da sala, fila e posição;
+- abrir/encerrar sala;
+- entrar/sair da fila;
+- chamada com prazo de dez segundos, confirmação e pedido de ajuda;
+- avanço da fila;
+- chat, filtro de links, limite de mensagens e silenciamento;
+- denúncias, remoção de mensagens, expulsão e bloqueio;
+- nomeação/remoção de moderadores e histórico de auditoria.
+
+As tabelas têm RLS habilitado. Clientes não recebem permissões diretas nas tabelas. As funções usam o cliente administrativo apenas no backend após validar o token Google.
+
+## Funções
+
+- `link-game-account`: ativa, verifica token Google e vincula o Friend Code.
+- `usermods-community`: ativa, API da comunidade.
+- `bind-eouser-identity`: substituída por resposta HTTP 410; não chama mais o EoUser-BR.
+
+## Runtime dentro do jogo
+
+O login do site e o vínculo Supabase funcionam no lado do UserMods. A leitura automática do Friend Code dentro do processo do Among Us e a entrega do token ao jogo exigem um plugin/runtime Android que ainda não está incluído no repositório UserMods. Por enquanto o jogador informa o Friend Code e confirma manualmente a entrada na sala.
