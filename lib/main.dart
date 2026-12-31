@@ -131,7 +131,7 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
     'Controles de jogo, periféricos e interface.',
     'Seus ambientes e configurações salvos.',
     'Arquivos locais e ferramentas disponíveis.',
-    'Fila, chat e salas da comunidade EoUser-BR.',
+    'Fila, chat e salas da comunidade UserMods.',
     'Preferências de desempenho do UserMods.',
     'Diagnóstico e atividade do aplicativo.',
   ];
