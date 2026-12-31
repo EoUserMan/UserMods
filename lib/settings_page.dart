@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'community_page.dart';
-
-import 'eouser_br_page.dart';
+import 'friend_code_page.dart';
+import 'game_account_service.dart';
 
 const Color _settingsInk = Color(0xFF050505);
 const Color _settingsPanel = Color(0xFF111111);
@@ -335,17 +335,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 border: Border.all(color: _settingsLine),
               ),
               child: Row(children: [
-                const Icon(Icons.dns_outlined, size: 22),
+                const Icon(Icons.verified_user_outlined, size: 22),
                 const SizedBox(width: 10),
                 const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('SERVIDOR EOUSER-BR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                  Text('IDENTIDADE DO AMONG US', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
                   SizedBox(height: 4),
-                  Text('Conectar, desativar ou remover a integração.', style: TextStyle(color: _settingsMuted, fontSize: 8)),
+                  Text('Gerenciar o Friend Code vinculado à conta Google do jogo.', style: TextStyle(color: _settingsMuted, fontSize: 8)),
                 ])),
                 IconButton(
-                  tooltip: 'Configurar EoUser-BR',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const EoUserBrPage())),
+                  tooltip: 'Gerenciar Friend Code',
+                  onPressed: () async {
+                    final account = await GameAccountService.load();
+                    if (account == null || !account.isValid) {
+                      final remembered = await GameAccountService.rememberedSubject();
+                      await GameAccountService.openLogin(loginHint: remembered);
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const FriendCodePage()),
+                    );
+                  },
                   icon: const Icon(Icons.arrow_forward_ios_rounded, size: 17),
                 ),
               ]),
