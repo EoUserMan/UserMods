@@ -75,15 +75,18 @@ bash /root/install-eouser-br.sh
 
 O instalador faz backup, recompila a API e o plugin e reinicia os serviços. Não envie senhas ou chaves privadas pelo chat.
 
-## Conta oficial do Among Us
+## Login oficial do Among Us (sem conta UserMods)
 
-1. Abra a tela de conta no UserMods.
-2. Abra a página oficial da Innersloth.
-3. Escolha **Merge Google Play** e conclua o fluxo do provedor.
-4. Use **Compartilhar** no navegador e escolha UserMods.
-5. O app aceita somente links HTTPS do host `accounts.innersloth.com` e guarda o link recebido no armazenamento seguro.
+1. Toque em **JOGAR**.
+2. No primeiro acesso ou quando a sessão expirar, o UserMods abre o fluxo Google do site oficial `accounts.innersloth.com`.
+3. No navegador compatível, toque em **Usar este login** na barra do Custom Tab. O navegador devolve o endereço ao UserMods sem precisar copiar ou compartilhar manualmente.
+4. O app valida o ID token com o Google e guarda a sessão no armazenamento seguro do Android.
+5. Com a sessão válida, **JOGAR** abre o Among Us. Quando expirar, o mesmo botão abre novamente o login, sugere a conta usada anteriormente e retoma a abertura do jogo após a confirmação.
 
-O UserMods não solicita a senha do Google. Guardar o link não comprova que a sessão continua válida nem prova, por si só, a propriedade de um Friend Code.
+Não existe cadastro, senha ou conta própria do UserMods.
+
+**Limite atual:** o fluxo do site, a validação local e a renovação antes de abrir o jogo estão implementados. O repositório ainda não contém o bootstrap/runtime e o plugin que entregam o token ao processo do Among Us; portanto, o login do Google dentro do jogo ainda não está concluído. O Friend Code também ainda não é extraído automaticamente nem enviado ao Supabase. Isso exige a integração dentro do processo do jogo, sem pedir que o usuário digite o código.
+
 
 ## Limitações dos controles do jogo
 
