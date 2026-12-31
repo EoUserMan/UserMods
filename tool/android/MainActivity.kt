@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import android.os.Bundle
 import android.app.Notification
 import android.app.NotificationChannel
@@ -219,9 +220,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun openGameLogin(loginHint: String?): Boolean {
-        val now = System.currentTimeMillis()
         getSharedPreferences(loginPrefs, MODE_PRIVATE).edit()
-            .putLong(loginRequestedAtKey, now)
+            .putLong(loginRequestedAtKey, System.currentTimeMillis())
             .apply()
 
         val authUri = Uri.Builder()
@@ -249,50 +249,22 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val useLogin = PendingIntent.getActivity(this, 7401, callbackIntent, pendingFlags)
 
-        val customTab = Intent(Intent.ACTION_VIEW, authUri)
-            .addCategory(Intent.CATEGORY_BROWSABLE)
-        customTab.putExtras(Bundle().apply {
-            putBinder("android.support.customtabs.extra.SESSION", null)
-        })
-        val button = Bundle().apply {
-            putString(
-                "android.support.customtabs.customaction.DESCRIPTION",
-                "Usar este login"
+        // Usa a API AndroidX oficial para criar o botão de ação da Custom Tab.
+        // O Chrome preenche no callback a URL atual da página da Innersloth.
+        val customTabs = CustomTabsIntent.Builder()
+            .setToolbarColor(0xFF111111.toInt())
+            .setShowTitle(true)
+            .setActionButton(
+                createLoginActionIcon(),
+                "Usar este login",
+                useLogin,
+                true
             )
-            putParcelable(
-                "android.support.customtabs.customaction.PENDING_INTENT",
-                useLogin
-            )
-            putParcelable(
-                "android.support.customtabs.customaction.ICON",
-                createLoginActionIcon()
-            )
-        }
-        customTab.putExtra(
-            "android.support.customtabs.extra.ACTION_BUTTON_BUNDLE",
-            button
-        )
-        customTab.putExtra("android.support.customtabs.extra.TINT_ACTION_BUTTON", true)
-
-        val menuItem = Bundle().apply {
-            putString(
-                "android.support.customtabs.customaction.MENU_ITEM_TITLE",
-                "Usar este login"
-            )
-            putParcelable(
-                "android.support.customtabs.customaction.PENDING_INTENT",
-                useLogin
-            )
-        }
-        customTab.putParcelableArrayListExtra(
-            "android.support.customtabs.extra.MENU_ITEMS",
-            arrayListOf(menuItem)
-        )
-        customTab.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
-        customTab.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF111111.toInt())
+            .addMenuItem("Usar este login", useLogin)
+            .build()
 
         return try {
-            startActivity(customTab)
+            customTabs.launchUrl(this, authUri)
             true
         } catch (_: android.content.ActivityNotFoundException) {
             getSharedPreferences(loginPrefs, MODE_PRIVATE).edit()
@@ -324,7 +296,11 @@ class MainActivity : FlutterActivity() {
 
     private fun readGameLoginCallback(source: Intent?): String? {
         if (source?.action != loginAction) return null
-        val value = source.dataString?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val callbackUri = source.dataString?.takeIf { it.isNotBlank() }
+            ?: source.getStringExtra(CustomTabsIntent.EXTRA_URL)
+            ?: source.getParcelableExtra<Uri>(CustomTabsIntent.EXTRA_URL)?.toString()
+            ?: source.getStringExtra(Intent.EXTRA_TEXT)
+        val value = callbackUri?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (!loginRequestActive()) return null
         val uri = Uri.parse(value)
         val mergeError = uri.path == "/merge-error"
