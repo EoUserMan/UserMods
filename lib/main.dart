@@ -1013,6 +1013,15 @@ class _LogsPageState extends State<LogsPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _copyLogs() async {
+    if (_logs.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _logs.reversed.join('\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Logs copiados para a área de transferência.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -1034,6 +1043,11 @@ class _LogsPageState extends State<LogsPage> {
                     : const Icon(Icons.search, size: 16),
                 label: const Text('VERIFICAR + COLETAR LOGS'),
               ),
+            ),
+            IconButton(
+              onPressed: _logs.isEmpty || _loading ? null : _copyLogs,
+              tooltip: 'Copiar todos os logs',
+              icon: const Icon(Icons.copy, color: muted),
             ),
             IconButton(
               onPressed: _logs.isEmpty ? null : _clear,
