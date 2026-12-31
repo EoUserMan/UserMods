@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_account_service.dart';
+import 'friend_code_page.dart';
 import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'panel_page.dart';
@@ -179,6 +180,14 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
         return;
       }
 
+      if (await GameAccountService.linkedFriendCode() == null) {
+        final linked = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+        );
+        if (!mounted) return;
+        if (linked != true) return;
+      }
+
       await GameAccountService.launchGame();
     } on PlatformException catch (error) {
       if (mounted) {
@@ -212,8 +221,20 @@ class _UserModsShellState extends State<UserModsShell> with WidgetsBindingObserv
         );
       }
 
+      if (await GameAccountService.linkedFriendCode() == null && mounted) {
+        await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+        );
+      }
+
       if (await GameAccountService.consumePlayAfterLogin()) {
-        await GameAccountService.launchGame();
+        if (await GameAccountService.linkedFriendCode() != null) {
+          await GameAccountService.launchGame();
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Vincule seu Friend Code para continuar.')),
+          );
+        }
       }
     } catch (error) {
       if (mounted) {
