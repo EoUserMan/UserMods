@@ -239,7 +239,7 @@ class _BepInExInstallerPageState extends State<BepInExInstallerPage> {
                     onPressed: gameInstalled ? launchAmongUs : null,
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Abrir jogo'),
-                    style: FilledButton.styleFrom(backgroundColor: const Colors.white, foregroundColor: const Colors.black),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
                   )),
                 ]),
                 const SizedBox(height: 6),
@@ -406,7 +406,7 @@ class _StatusCard extends StatelessWidget {
     decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(15)),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(success ? Icons.check_circle : busy ? Icons.sync : Icons.info_outline,
-        color: success ? const Colors.white : Colors.white54, size: 20),
+        color: success ? Colors.white : Colors.white54, size: 20),
       const SizedBox(width: 10),
       Expanded(child: Text(status, style: const TextStyle(fontSize: 12, height: 1.4, color: Colors.white70))),
     ]),
