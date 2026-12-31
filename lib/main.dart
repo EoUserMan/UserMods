@@ -972,11 +972,33 @@ class _LogsPageState extends State<LogsPage> {
       final result = await _game.invokeMapMethod<String, dynamic>('inspect');
       final installed = result?['installed'] == true;
       final version = result?['versionName']?.toString();
+      final runtimeLogs =
+          await _game.invokeListMethod<String>('collectRuntimeLogs') ?? const <String>[];
+
+      if (runtimeLogs.isEmpty) {
+        await _write(
+          'Coleta concluída, mas nenhum log do BepInEx/runtime ficou acessível. '
+          'Inicie o Among Us pelo UserMods, reproduza o aviso e tente coletar novamente.',
+        );
+      } else {
+        final stamp = DateTime.now().toIso8601String().replaceFirst('T', ' ');
+        final additions = runtimeLogs.take(90)
+            .map((entry) => '[$stamp] $entry')
+            .toList()
+            .reversed
+            .toList();
+        _logs.insertAll(0, additions);
+        if (_logs.length > 100) _logs = _logs.take(100).toList();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(_key, _logs);
+        if (mounted) setState(() {});
+      }
+
       await _write(installed
           ? 'Among Us encontrado' + (version == null ? '.' : ' • versão ' + version + '.')
           : 'Among Us não encontrado neste aparelho.');
     } on PlatformException catch (error) {
-      await _write('Falha na verificação do jogo: ' + error.code + '.');
+      await _write('Falha na verificação/coleta: ' + error.code + '.');
     } on MissingPluginException {
       await _write('Bridge Android indisponível nesta build.');
     } finally {
@@ -999,7 +1021,7 @@ class _LogsPageState extends State<LogsPage> {
         const PageHeading(
           eyebrow: 'Diagnóstico local',
           title: 'Logs',
-          subtitle: 'Eventos registrados pelo próprio UserMods.',
+          subtitle: 'Eventos do UserMods e registros do FusionCore/BepInEx que o Android permite ler.',
         ),
         const SizedBox(height: 18),
         Row(
@@ -1010,7 +1032,7 @@ class _LogsPageState extends State<LogsPage> {
                 icon: _checking
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.search, size: 16),
-                label: const Text('VERIFICAR AMONG US'),
+                label: const Text('VERIFICAR + COLETAR LOGS'),
               ),
             ),
             IconButton(
