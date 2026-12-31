@@ -88,7 +88,7 @@ class MainActivity : FlutterActivity() {
                                 val args = call.arguments as? Map<*, *>
                                 val title = args?.get("title")?.toString()?.take(80) ?: "UserMods"
                                 val body = args?.get("body")?.toString()?.take(220) ?: "Há uma novidade no UserMods."
-                                val notificationId = (args?.get("id") as? Number)?.toInt() ?: 7311)
+                                val notificationId = (args?.get("id") as? Number)?.toInt() ?: 7311
                                 val channelId = "usermods_community"
                                 val manager = getSystemService(NotificationManager::class.java)
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
