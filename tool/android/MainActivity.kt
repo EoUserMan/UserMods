@@ -409,14 +409,14 @@ class MainActivity : FlutterActivity() {
 
     private fun redactRuntimeLog(value: String): String {
         var safe = value
-        safe = safe.replace(
-            Regex("(?i)(id_token|access_token|refresh_token|authorization|bearer)(\\s*[:=]\\s*)[^\\s,]+"),
-            "$1$2[redigido]"
-        )
-        safe = safe.replace(
-            Regex("(?i)(date[_ ]?of[_ ]?birth|birthdate|dob)(\\s*[:=]\\s*)[^,; ]+"),
-            "$1$2[redigido]"
-        )
+        safe = Regex("(?i)(id_token|access_token|refresh_token|authorization|bearer)(\\s*[:=]\\s*)[^\\s,]+")
+            .replace(safe) { match ->
+                match.groupValues[1] + match.groupValues[2] + "[redigido]"
+            }
+        safe = Regex("(?i)(date[_ ]?of[_ ]?birth|birthdate|dob)(\\s*[:=]\\s*)[^,; ]+")
+            .replace(safe) { match ->
+                match.groupValues[1] + match.groupValues[2] + "[redigido]"
+            }
         safe = safe.replace(
             Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"),
             "[e-mail]"
