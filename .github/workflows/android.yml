@@ -32,6 +32,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Set up .NET SDK for Android plugin smoke test
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.eouser --project-name usermods .
 
@@ -247,6 +252,18 @@ jobs:
           done
           echo "Could not install Android NDK after three attempts."
           exit 1
+
+      - name: Install Android CMake for FusionCore
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --sdk_root="$sdk_root" "cmake;3.22.1"
+          test -d "$sdk_root/cmake/3.22.1"
+
+      - name: Integrate FusionCore Android IL2CPP runtime
+        run: python3 tool/fusioncore/integrate_runtime.py
 
       - name: Install dependencies
         run: flutter pub get
