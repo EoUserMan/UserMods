@@ -322,7 +322,7 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   ]));
 
   Widget _queueCard(List<Map<String, dynamic>> queue, String current) => _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [const Expanded(child: Text('FILA DE JOGADORES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+    Row(children: [const Expanded(child: Text('FILA DE JOGADORES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900))),
       Text('${queue.length} NA FILA', style: const TextStyle(color: _muted, fontSize: 7))]),
     const SizedBox(height: 9),
     if (queue.isEmpty) const Text('A fila está vazia.', style: TextStyle(color: _muted, fontSize: 8)),
