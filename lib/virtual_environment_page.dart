@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'game_account_service.dart';
+import 'friend_code_page.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
@@ -88,8 +89,15 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
         return;
       }
 
+      if (await GameAccountService.linkedFriendCode() == null) {
+        final linked = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+        );
+        if (!mounted || linked != true) return;
+      }
+
       setState(() {
-        _status = 'Login válido. Solicitando abertura do Among Us...';
+        _status = 'Login e Friend Code confirmados. Solicitando abertura do Among Us...';
       });
 
       await GameAccountService.launchGame();
