@@ -273,7 +273,7 @@ def patch_runtime_sources() -> None:
     content = patch_once(
         content,
         "    private void runBootstrapFlow(String targetPackage) {",
-        "    private void runBootstrapFlow(String targetPackage) {\\n        GameRuntime.setFusionPackageName(getPackageName());",
+        "    private void runBootstrapFlow(String targetPackage) {\n        GameRuntime.setFusionPackageName(getPackageName());",
         "host application package before hooks",
     )
     content = patch_once(
