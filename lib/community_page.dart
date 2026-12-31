@@ -31,6 +31,7 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   Timer? _pollTimer;
   String? _token, _error, _lastRoomId;
   Map<String, dynamic>? _state;
+  bool _hasLoadedInitialState = false;
   bool _loading = true, _refreshing = false, _busy = false;
   bool _popupNotifications = false, _notifyRoom = false;
   int _maxPlayers = 15;
@@ -101,9 +102,18 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
     _refreshing = true;
     try {
       final next = await _request('/community/state');
+      final prefs = await SharedPreferences.getInstance();
+      final rawSettings = prefs.getString('usermods_settings_50_v1');
+      if (rawSettings != null) {
+        try {
+          final settings = Map<String, dynamic>.from(jsonDecode(rawSettings) as Map);
+          _popupNotifications = settings['popup_notifications'] == true;
+          _notifyRoom = settings['notify_eouser_room'] == true;
+        } catch (_) {}
+      }
       final room = next['room'] is Map ? Map<String, dynamic>.from(next['room'] as Map) : null;
       final roomId = room?['id']?.toString();
-      if (roomId != null && _lastRoomId != null && roomId != _lastRoomId && _popupNotifications && _notifyRoom) {
+      if (_hasLoadedInitialState && roomId != null && roomId != _lastRoomId && _popupNotifications && _notifyRoom) {
         try {
           await _bridge.invokeMethod<bool>('showNotification', <String, dynamic>{
             'title': 'EoUser abriu uma sala!',
@@ -113,7 +123,7 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
         } catch (_) {}
       }
       _lastRoomId = roomId;
-      final prefs = await SharedPreferences.getInstance();
+      _hasLoadedInitialState = true;
       if (roomId == null) { await prefs.remove('usermods_last_seen_community_room'); }
       else { await prefs.setString('usermods_last_seen_community_room', roomId); }
       if (mounted) setState(() { _state = next; _error = null; });
