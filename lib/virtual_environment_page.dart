@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'game_account_service.dart';
 
 class VirtualEnvironmentPage extends StatefulWidget {
   final String profileName;
@@ -18,7 +19,6 @@ class VirtualEnvironmentPage extends StatefulWidget {
 }
 
 class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
-  static const _gameChannel = MethodChannel('com.eouser.usermods/amongus');
   bool _starting = false;
   bool? _installed;
   String _status = 'Pronto para verificar e iniciar o Among Us.';
@@ -61,8 +61,7 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
     });
 
     try {
-      final info = await _gameChannel.invokeMapMethod<String, dynamic>('inspect');
-      final installed = info?['installed'] == true;
+      final installed = await GameAccountService.inspectGame();
       if (!mounted) return;
 
       setState(() => _installed = installed);
@@ -75,27 +74,30 @@ class _VirtualEnvironmentPageState extends State<VirtualEnvironmentPage> {
         return;
       }
 
-      final version = info?['versionName']?.toString();
+      final login = await GameAccountService.load();
+      if (login == null || !login.isValid) {
+        await GameAccountService.markPlayAfterLogin();
+        final remembered = login?.subject ??
+            await GameAccountService.rememberedSubject();
+        await GameAccountService.openLogin(loginHint: remembered);
+        if (!mounted) return;
+        setState(() {
+          _status = 'Aguardando confirmação do login oficial da Innersloth...';
+          _error = 'Depois de entrar no site, toque em “Usar este login” na barra do navegador. O UserMods voltará e abrirá o jogo.';
+        });
+        return;
+      }
+
       setState(() {
-        _status = version == null || version.isEmpty
-            ? 'Among Us encontrado. Solicitando abertura...'
-            : 'Among Us $version encontrado. Solicitando abertura...';
+        _status = 'Login válido. Solicitando abertura do Among Us...';
       });
 
-      final launched = await _gameChannel.invokeMethod<bool>('launch');
+      await GameAccountService.launchGame();
       if (!mounted) return;
-
-      if (launched == true) {
-        setState(() {
-          _status = 'Comando de abertura enviado ao Android.';
-          _error = null;
-        });
-      } else {
-        setState(() {
-          _status = 'O Android não encontrou uma tela inicial para o Among Us.';
-          _error = 'Não foi possível abrir o jogo. Verifique se a instalação está completa.';
-        });
-      }
+      setState(() {
+        _status = 'Comando de abertura enviado ao Android.';
+        _error = null;
+      });
     } on PlatformException catch (e) {
       if (!mounted) return;
       setState(() {
