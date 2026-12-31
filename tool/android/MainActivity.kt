@@ -35,6 +35,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         pendingSharedText = readSharedText(intent)
         pendingGameLoginCallback = readGameLoginCallback(intent)
+        if (pendingGameLoginCallback == null && loginRequestActive() &&
+            pendingSharedText?.contains("https://accounts.innersloth.com/") == true
+        ) {
+            pendingGameLoginCallback = pendingSharedText
+            pendingSharedText = null
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -194,11 +200,21 @@ class MainActivity : FlutterActivity() {
         if (callback != null) {
             pendingGameLoginCallback = callback
             pendingSharedText = null
-        } else if (pendingSharedText?.contains("https://accounts.innersloth.com/") == true) {
+        } else if (loginRequestActive() &&
+            pendingSharedText?.contains("https://accounts.innersloth.com/") == true
+        ) {
             // Fallback for browsers that do not support the Custom Tab action button:
             // the player can share the official return page to UserMods.
             pendingGameLoginCallback = pendingSharedText
+            pendingSharedText = null
         }
+    }
+
+    private fun loginRequestActive(): Boolean {
+        val startedAt = getSharedPreferences(loginPrefs, MODE_PRIVATE)
+            .getLong(loginRequestedAtKey, 0L)
+        val elapsed = System.currentTimeMillis() - startedAt
+        return startedAt > 0L && elapsed >= 0L && elapsed <= 15 * 60 * 1000L
     }
 
     private fun openGameLogin(loginHint: String?): Boolean {
@@ -308,12 +324,7 @@ class MainActivity : FlutterActivity() {
     private fun readGameLoginCallback(source: Intent?): String? {
         if (source?.action != loginAction) return null
         val value = source.dataString?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val startedAt = getSharedPreferences(loginPrefs, MODE_PRIVATE)
-            .getLong(loginRequestedAtKey, 0L)
-        val elapsed = System.currentTimeMillis() - startedAt
-        if (startedAt <= 0L || elapsed < 0L || elapsed > 15 * 60 * 1000L) {
-            return null
-        }
+        if (!loginRequestActive()) return null
         val uri = Uri.parse(value)
         if (uri.scheme != "https" ||
             uri.host?.lowercase() != "accounts.innersloth.com" ||
