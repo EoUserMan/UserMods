@@ -259,8 +259,15 @@ jobs:
           set -euo pipefail
           sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
           yes | "$sdkmanager" --sdk_root="$sdk_root" "cmake;3.22.1"
-          test -d "$sdk_root/cmake/3.22.1"
+          sdk_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          if [ "$sdk_status" -ne 0 ] || [ ! -d "$sdk_root/cmake/3.22.1" ]; then
+            echo "Android CMake 3.22.1 could not be installed."
+            exit 1
+          fi
+          echo "Android CMake 3.22.1 installed."
 
       - name: Integrate FusionCore Android IL2CPP runtime
         run: python3 tool/fusioncore/integrate_runtime.py
