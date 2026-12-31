@@ -141,10 +141,17 @@ async function state(db: any, account: Account) {
     .limit(80);
   if (messageError) throw messageError;
 
+  const { data: moderatorRows, error: moderatorsError } = await db
+    .from("usermods_moderators")
+    .select("moderator_sub")
+    .eq("active", true);
+  if (moderatorsError) throw moderatorsError;
+
   const activeEntries = entries ?? [];
   const subs = [...new Set([
     ...activeEntries.map((x: any) => String(x.google_sub)),
     ...((messageRows ?? []).map((x: any) => String(x.sender_sub ?? "")).filter(Boolean)),
+    ...(moderatorRows ?? []).map((x: any) => String(x.moderator_sub)),
     String(room.current_caller_sub ?? ""),
   ].filter(Boolean))];
 
@@ -178,12 +185,6 @@ async function state(db: any, account: Account) {
     ? new Date(room.current_call_deadline).getTime()
     : 0;
   const secondsRemaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
-
-  const { data: moderatorRows, error: moderatorsError } = await db
-    .from("usermods_moderators")
-    .select("moderator_sub")
-    .eq("active", true);
-  if (moderatorsError) throw moderatorsError;
 
   const { data: auditRows, error: auditError } = await db
     .from("usermods_audit")
