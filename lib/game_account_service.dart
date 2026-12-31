@@ -71,10 +71,15 @@ class GameAccountService {
       _secure.read(key: _subjectKey);
 
   static Future<void> openLogin({String? loginHint}) async {
-    await _bridge.invokeMethod<bool>('openGameLogin', {
+    final opened = await _bridge.invokeMethod<bool>('openGameLogin', {
       'loginHint': loginHint,
-      'clientId': googleClientId,
-    });
+    }) ?? false;
+    if (!opened) {
+      throw const PlatformException(
+        code: 'LOGIN_BROWSER_UNAVAILABLE',
+        message: 'Não foi possível abrir o navegador para o login oficial.',
+      );
+    }
   }
 
   static Future<String?> consumeLoginCallback() =>
