@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_account_service.dart';
-import 'installer_page.dart';
 import 'profiles_page.dart';
 import 'panel_page.dart';
 import 'community_page.dart';
@@ -470,31 +469,6 @@ class _ModsPageState extends State<ModsPage> {
         _mod('OnePlayer', 'Experiência com um jogador.', Icons.person_outline, 'PLANEJADO'),
         const SizedBox(height: 8),
         _mod('Color', 'Personalização de cores no jogo.', Icons.palette_outlined, 'PLANEJADO'),
-        const SizedBox(height: 20),
-        const Text('INSTALADOR', style: TextStyle(color: muted, fontSize: 9, letterSpacing: 1)),
-        const SizedBox(height: 9),
-        Surface(
-          child: Row(
-            children: [
-              const Icon(Icons.inventory_2_outlined, size: 23),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Preparar BepInEx', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                    SizedBox(height: 4),
-                    Text('Validar um pacote ZIP local.', style: TextStyle(color: muted, fontSize: 9)),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BepInExInstallerPage())),
-                icon: const Icon(Icons.arrow_forward),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 20),
         Row(
           children: [
