@@ -128,7 +128,7 @@ android {{
 
 protobuf {{
     protoc {{
-        artifact = "com.google.protobuf:protoc:4.35.1"
+        artifact = "com.google.protobuf:protoc:4.36.1"
     }}
     generateProtoTasks {{
         all().forEach {{ task ->
@@ -209,10 +209,26 @@ def patch_runtime_sources() -> None:
     content = game_runtime.read_text(encoding="utf-8")
     content = content.replace(
         "dev.allofus.fusioncore.BuildConfig.APPLICATION_ID",
-        "gameContext.getPackageName()",
+        "fusionPackageName",
     )
     if "BuildConfig.APPLICATION_ID" in content:
         raise SystemExit("Unexpected BuildConfig.APPLICATION_ID reference remains in GameRuntime")
+    content = patch_once(
+        content,
+        "    private GameRuntime() {}",
+        '''    private static volatile String fusionPackageName;
+
+    private GameRuntime() {}
+
+    /** Set the host application package before instrumenting the target game. */
+    public static void setFusionPackageName(String packageName) {
+        if (packageName == null || packageName.isEmpty()) {
+            throw new IllegalArgumentException("FusionCore host package is empty");
+        }
+        fusionPackageName = packageName;
+    }''',
+        "host package binding",
+    )
     game_runtime.write_text(content, encoding="utf-8")
 
     utilities = runtime_root / "tools/Utilities.java"
@@ -253,6 +269,12 @@ def patch_runtime_sources() -> None:
         "import dev.allofus.fusioncore.tools.UnityUtils;",
         "import dev.allofus.fusioncore.tools.UnityUtils;\nimport dev.allofus.fusioncore.tools.UserModsModsManager;\nimport java.util.ArrayList;",
         "UserMods runtime manager import",
+    )
+    content = patch_once(
+        content,
+        "    private void runBootstrapFlow(String targetPackage) {",
+        "    private void runBootstrapFlow(String targetPackage) {\\n        GameRuntime.setFusionPackageName(getPackageName());",
+        "host application package before hooks",
     )
     content = patch_once(
         content,
