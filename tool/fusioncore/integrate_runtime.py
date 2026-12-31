@@ -251,6 +251,8 @@ def patch_runtime_sources() -> None:
                     // on top of Among Us after its first activity is created.""",
         "permanent loading overlay removal",
     )
+    if "R.layout.loading_view" in content:
+        raise SystemExit("FusionCore loading overlay injection was not removed")
     game_runtime.write_text(content, encoding="utf-8")
 
     # AGP library modules no longer expose BuildConfig.APPLICATION_ID. Bind the
