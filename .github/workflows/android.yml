@@ -188,6 +188,26 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test
+      - name: Smoke test Supabase Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          api_key="sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU"
+          for function_name in link-game-account usermods-community; do
+            status="$(curl --silent --show-error --max-time 20 -o /tmp/usermods-edge-response.json -w '%{http_code}' \
+              -X POST "https://esbykzqgrdfpivanbzui.supabase.co/functions/v1/$function_name" \
+              -H "apikey: $api_key" \
+              -H 'Authorization: Bearer invalid-smoke-test-token' \
+              -H 'Content-Type: application/json' \
+              --data '{}')"
+            if [ "$status" != "401" ]; then
+              echo "$function_name returned HTTP $status; expected 401 for an invalid Google token."
+              cat /tmp/usermods-edge-response.json
+              exit 1
+            fi
+            echo "$function_name reachable; invalid token rejected with HTTP 401."
+          done
+
 
       - name: Build release APK
         run: flutter build apk --release
