@@ -94,7 +94,8 @@ class MainActivity : FlutterActivity() {
                     "inputDevices" -> {
                         try {
                             val devices = InputDevice.getDeviceIds()
-                                .mapNotNull { InputDevice.getDevice(it) }
+                                .map { InputDevice.getDevice(it) }
+                                .filterNotNull()
                                 .filter { !it.isVirtual }
                             val hasKeyboard = devices.any {
                                 (it.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
