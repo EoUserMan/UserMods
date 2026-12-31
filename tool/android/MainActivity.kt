@@ -254,6 +254,8 @@ class MainActivity : FlutterActivity() {
         val customTabs = CustomTabsIntent.Builder()
             .setToolbarColor(0xFF111111.toInt())
             .setShowTitle(true)
+            // Não deixar o Chrome substituir a ação do UserMods pelo botão Compartilhar.
+            .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
             .setActionButton(
                 createLoginActionIcon(),
                 "Usar este login",
