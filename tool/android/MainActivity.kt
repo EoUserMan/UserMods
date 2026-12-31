@@ -131,7 +131,7 @@ class MainActivity : FlutterActivity() {
                                         "Jogar comigo",
                                         NotificationManager.IMPORTANCE_DEFAULT
                                     )
-                                    channel.description = "Avisos de salas e chamadas da fila EoUser-BR"
+                                    channel.description = "Avisos de salas e chamadas da fila UserMods"
                                     manager.createNotificationChannel(channel)
                                 }
                                 val openIntent = Intent(this, MainActivity::class.java).apply {
