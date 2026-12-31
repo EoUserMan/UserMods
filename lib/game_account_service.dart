@@ -241,7 +241,7 @@ class GameAccountService {
   static Future<void> launchGame() async {
     final launched = await _bridge.invokeMethod<bool>('launch') ?? false;
     if (!launched) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'GAME_LAUNCH_FAILED',
         message: 'Não foi possível abrir o Among Us.',
       );
