@@ -1,15 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'eouser_br_page.dart';
 
-const String _communityApi = 'https://eouser-br.duckdns.org:20991/siteapi';
+import 'friend_code_page.dart';
+import 'game_account_service.dart';
+
 const _ink = Color(0xFF050505), _surface = Color(0xFF111111), _raised = Color(0xFF1B1B1B);
 const _line = Color(0xFF303030), _muted = Color(0xFF999999), _paper = Color(0xFFF4F4F4);
 
@@ -20,16 +18,12 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserver {
-  static const _secure = FlutterSecureStorage();
-  static const _integrationEnabledKey = 'eouserbr_integration_enabled';
-  static const _integrationRemovedKey = 'eouserbr_integration_removed';
-  static const _tokenKey = 'eouserbr_site_identity_token';
   static const _bridge = MethodChannel('com.eouser.usermods/among');
   final _roomCode = TextEditingController();
   final _chatInput = TextEditingController();
   final _moderatorCode = TextEditingController();
   Timer? _pollTimer;
-  String? _token, _error, _lastRoomId;
+  String? _token, _friendCode, _error, _lastRoomId;
   Map<String, dynamic>? _state;
   bool _hasLoadedInitialState = false;
   bool _loading = true, _refreshing = false, _busy = false;
@@ -45,7 +39,21 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
     super.dispose();
   }
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _refresh(); }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reloadIdentityAndRefresh();
+  }
+
+  Future<void> _reloadIdentityAndRefresh() async {
+    final account = await GameAccountService.load();
+    _token = account?.token;
+    _friendCode = await GameAccountService.linkedFriendCode();
+    if (!mounted) return;
+    setState(() {});
+    if (_token != null && _token!.isNotEmpty && _friendCode != null) {
+      await _refresh();
+      _pollTimer ??= Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+    }
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -58,43 +66,27 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
         _notifyRoom = settings['notify_eouser_room'] == true;
       } catch (_) {}
     }
-    _token = await _secure.read(key: _tokenKey);
+    final account = await GameAccountService.load();
+    _token = account?.token;
+    _friendCode = await GameAccountService.linkedFriendCode();
     if (!mounted) return;
     setState(() => _loading = false);
-    if (_token != null && _token!.isNotEmpty) {
+    if (_token != null && _token!.isNotEmpty && _friendCode != null) {
       await _refresh();
       _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
     }
   }
 
   Future<Map<String, dynamic>> _request(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
-    final prefs = await SharedPreferences.getInstance();
-    final enabled = prefs.getBool(_integrationEnabledKey) ?? true;
-    final removed = prefs.getBool(_integrationRemovedKey) ?? false;
-    if (!enabled || removed) {
-      throw Exception('A integração EoUser-BR está desativada ou foi removida neste aparelho.');
-    }
-    final token = await _secure.read(key: _tokenKey);
-    if (token == null || token.isEmpty) throw Exception('Conecte sua conta EoUser-BR primeiro.');
-    _token = token;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final action = path.replaceFirst(RegExp(r'^/community/'), '');
     try {
-      final request = await client.openUrl(method, Uri.parse(_communityApi + path)).timeout(const Duration(seconds: 10));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      if (body != null) { request.headers.contentType = ContentType.json; request.write(jsonEncode(body)); }
-      final response = await request.close().timeout(const Duration(seconds: 10));
-      final text = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
-      dynamic decoded;
-      try { decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text); }
-      catch (_) { decoded = <String, dynamic>{'error': 'Resposta inválida do servidor.'}; }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = decoded is Map ? decoded['error']?.toString() : null;
-        if (response.statusCode == 401) { await _secure.delete(key: _tokenKey); _token = null; }
-        throw Exception(message ?? 'Servidor respondeu HTTP ${response.statusCode}.');
+      return await GameAccountService.communityRequest(action, body: body);
+    } catch (error) {
+      if (error is SupabaseApiException && error.statusCode == 401) {
+        _token = null;
       }
-      return decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
-    } finally { client.close(force: true); }
+      rethrow;
+    }
   }
 
   Future<void> _refresh() async {
@@ -116,8 +108,8 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
       if (_hasLoadedInitialState && roomId != null && roomId != _lastRoomId && _popupNotifications && _notifyRoom) {
         try {
           await _bridge.invokeMethod<bool>('showNotification', <String, dynamic>{
-            'title': 'EoUser abriu uma sala!',
-            'body': 'Uma sala Jogar Comigo está aberta. Toque para ver sua fila.',
+            'title': 'UserMods: sala aberta',
+            'body': 'Uma sala Jogar Comigo está disponível. Toque para ver sua fila.',
             'id': 7311,
           });
         } catch (_) {}
@@ -141,11 +133,29 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
   }
 
   Future<void> _connect() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EoUserBrPage()));
-    _token = await _secure.read(key: _tokenKey);
-    if (!mounted) return;
-    setState(() {});
-    if (_token != null) { await _refresh(); _pollTimer ??= Timer.periodic(const Duration(seconds: 3), (_) => _refresh()); }
+    final account = await GameAccountService.load();
+    if (account == null || !account.isValid) {
+      final remembered = await GameAccountService.rememberedSubject();
+      try {
+        await GameAccountService.openLogin(loginHint: remembered);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Entre no site oficial da Innersloth e toque em “Usar este login”.')),
+          );
+        }
+      } catch (error) {
+        if (mounted) setState(() => _error = error.toString());
+      }
+      return;
+    }
+
+    if (await GameAccountService.linkedFriendCode() == null) {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const FriendCodePage()),
+      );
+    }
+
+    await _reloadIdentityAndRefresh();
   }
 
   Future<void> _openRoom() async {
@@ -163,7 +173,8 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
 
   Future<void> _launchGame() async {
     try {
-      final opened = await _bridge.invokeMethod<bool>('launch') ?? false;
+      await GameAccountService.launchGame();
+      const opened = true;
       if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Among Us não foi encontrado.')));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível abrir Among Us nesta versão.')));
@@ -205,9 +216,9 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
           icon: _refreshing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh_rounded)),
       ]),
       body: _loading ? const Center(child: CircularProgressIndicator(color: _paper)) :
-        (_token == null || _token!.isEmpty) ? _connectionPrompt() :
+        (_token == null || _token!.isEmpty || _friendCode == null) ? _connectionPrompt() :
         ListView(padding: const EdgeInsets.fromLTRB(17, 10, 17, 28), children: [
-          _heading('EOUSER-BR / FILA DA COMUNIDADE', 'Jogar comigo', 'Entre na fila, converse com os participantes e acompanhe sua vez.'),
+          _heading('USERMODS / FILA DA COMUNIDADE', 'Jogar comigo', 'Entre na fila, converse com os participantes e acompanhe sua vez.'),
           if (_error != null) ...[const SizedBox(height: 12), _errorCard(_error!)],
           const SizedBox(height: 15),
           if (room == null) (owner ? _openRoomCard() : _emptyRoomCard()) else ...[
@@ -234,20 +245,40 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
     );
   }
 
-  Widget _connectionPrompt() => ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 28), children: [
-    _heading('CONTA NECESSÁRIA', 'Conecte o EoUser-BR', 'A fila usa a sessão autenticada do servidor. Digitar um Friend Code não é suficiente para entrar.'),
-    const SizedBox(height: 15),
-    _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.verified_user_outlined, size: 28),
-      const SizedBox(height: 10),
-      const Text('COMO CONECTAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 7),
-      const Text('1. Entre em uma sala EoUser-BR no Among Us.\\n2. Digite /site para gerar seu link privado.\\n3. Compartilhe o link pelo Android e escolha UserMods.\\n4. A sessão será vinculada ao aparelho.',
-          style: TextStyle(color: _muted, fontSize: 9, height: 1.7)),
-      const SizedBox(height: 12),
-      FilledButton.icon(onPressed: _connect, icon: const Icon(Icons.link_rounded), label: const Text('ABRIR INTEGRAÇÃO EOUSER-BR')),
-    ])),
-  ]);
+  Widget _connectionPrompt() {
+    final hasLogin = _token != null && _token!.isNotEmpty;
+    return ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 28), children: [
+      _heading(
+        hasLogin ? 'IDENTIDADE DO JOGO' : 'LOGIN NECESSÁRIO',
+        hasLogin ? 'Vincule seu Friend Code' : 'Entre com o Among Us',
+        hasLogin
+            ? 'O login oficial foi confirmado. Informe o Friend Code para entrar na fila e usar a comunidade.'
+            : 'Use a mesma conta Google vinculada ao Among Us pelo site oficial da Innersloth.',
+      ),
+      const SizedBox(height: 15),
+      _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.verified_user_outlined, size: 28),
+        const SizedBox(height: 10),
+        Text(
+          hasLogin ? 'VINCULAR FRIEND CODE' : 'LOGIN OFICIAL',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          hasLogin
+              ? 'O código será associado à conta Google confirmada e a duplicidade será bloqueada no Supabase.'
+              : 'Abra a página oficial da Innersloth, conclua o login e toque em “Usar este login” na barra do navegador.',
+          style: const TextStyle(color: _muted, fontSize: 9, height: 1.7),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _connect,
+          icon: Icon(hasLogin ? Icons.link_rounded : Icons.login_rounded),
+          label: Text(hasLogin ? 'VINCULAR FRIEND CODE' : 'ENTRAR COM GOOGLE'),
+        ),
+      ])),
+    ]);
+  }
 
   Widget _heading(String eyebrow, String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(eyebrow, style: const TextStyle(color: _muted, fontSize: 8, letterSpacing: 1.2)),
@@ -288,7 +319,7 @@ class _CommunityPageState extends State<CommunityPage> with WidgetsBindingObserv
       String current, bool fallback, bool myTurn) => _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
       const Icon(Icons.circle, color: Color(0xFF6DDBA1), size: 9), const SizedBox(width: 7),
-      const Expanded(child: Text('SALA EOUSER-BR ABERTA', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900))),
+      const Expanded(child: Text('SALA USERMODS ABERTA', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900))),
       if (owner) const Text('ANFITRIÃO', style: TextStyle(color: _muted, fontSize: 7)),
     ]),
     const SizedBox(height: 9),
