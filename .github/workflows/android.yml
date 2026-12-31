@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/fonts
-          gzip -dc assets/fonts/VCR_OSD_MONO_1.001.ttf.gz > assets/fonts/VCR_OSD_MONO_1.001.ttf
+          cat assets/fonts/VCR_OSD_MONO_1.001.ttf.gz.b64.part* | base64 --decode | gzip -dc > assets/fonts/VCR_OSD_MONO_1.001.ttf
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
