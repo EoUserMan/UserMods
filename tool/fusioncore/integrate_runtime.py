@@ -242,6 +242,15 @@ def patch_runtime_sources() -> None:
     }''',
         "host package binding",
     )
+    content = patch_once(
+        content,
+        """                    Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
+                    decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));""",
+        """                    // UserMods leaves the game's own loading UI unobstructed.
+                    // The upstream overlay has no dismissal callback and stays
+                    // on top of Among Us after its first activity is created.""",
+        "permanent loading overlay removal",
+    )
     game_runtime.write_text(content, encoding="utf-8")
 
     # AGP library modules no longer expose BuildConfig.APPLICATION_ID. Bind the
