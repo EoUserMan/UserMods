@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   ];
 
   List<Map<String, dynamic>> _profiles = [];
+  List<Map<String, dynamic>> _importedDlls = [];
   bool _loading = true;
 
   @override
@@ -54,7 +56,29 @@ class _ProfilesPageState extends State<ProfilesPage> {
         _profiles = [];
       }
     }
+    await _reloadImportedDlls(prefs);
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _reloadImportedDlls([SharedPreferences? preferences]) async {
+    final prefs = preferences ?? await SharedPreferences.getInstance();
+    final raw = prefs.getString('usermods_imported_dlls');
+    final files = <Map<String, dynamic>>[];
+    if (raw != null) {
+      try {
+        for (final value in jsonDecode(raw) as List) {
+          if (value is! Map) continue;
+          final entry = Map<String, dynamic>.from(value);
+          final path = entry['path']?.toString() ?? '';
+          if (path.isNotEmpty && await File(path).exists()) {
+            files.add(entry);
+          }
+        }
+      } catch (_) {
+        // Um registro inválido não deve impedir a criação dos perfis.
+      }
+    }
+    _importedDlls = files;
   }
 
   Future<void> _save() async {
@@ -63,10 +87,16 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Future<void> _edit({Map<String, dynamic>? existing, int? index}) async {
+    await _reloadImportedDlls();
+    final availableDlls = List<Map<String, dynamic>>.from(_importedDlls);
     final name = TextEditingController(text: existing?['name'] as String? ?? '');
     int icon = (existing?['icon'] as int?) ?? 0;
     bool onePlayer = existing?['onePlayer'] as bool? ?? false;
     bool color = existing?['color'] as bool? ?? false;
+    final selectedDllPaths = <String>{
+      ...((existing?['dllPaths'] as List?) ?? const [])
+          .map((value) => value.toString()),
+    };
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -113,6 +143,64 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   value: color,
                   onChanged: (value) => refresh(() => color = value),
                 ),
+                const Divider(height: 24),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'DLLs IMPORTADAS',
+                    style: TextStyle(
+                      color: _profileMuted,
+                      fontSize: 8,
+                      letterSpacing: .8,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (availableDlls.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Nenhuma DLL importada. Importe arquivos na aba Mods.',
+                        style: TextStyle(color: _profileMuted, fontSize: 9),
+                      ),
+                    ),
+                  )
+                else
+                  ...availableDlls.map((dll) {
+                    final path = dll['path']?.toString() ?? '';
+                    final fileName = dll['name']?.toString() ??
+                        (path.isEmpty ? 'DLL' : File(path).uri.pathSegments.last);
+                    return CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 9),
+                      ),
+                      subtitle: Text(
+                        'Selecionar para este perfil',
+                        style: const TextStyle(
+                          color: _profileMuted,
+                          fontSize: 7,
+                        ),
+                      ),
+                      value: selectedDllPaths.contains(path),
+                      onChanged: path.isEmpty
+                          ? null
+                          : (checked) => refresh(() {
+                                if (checked == true) {
+                                  selectedDllPaths.add(path);
+                                } else {
+                                  selectedDllPaths.remove(path);
+                                }
+                              }),
+                    );
+                  }),
               ],
             ),
           ),
@@ -130,6 +218,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   'icon': icon,
                   'onePlayer': onePlayer,
                   'color': color,
+                  'dllPaths': selectedDllPaths.toList(),
                 });
               },
               child: const Text('SALVAR'),
@@ -157,9 +246,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   void _openProfile(Map<String, dynamic> profile) {
     final name = profile['name'] as String? ?? 'Perfil';
+    final dllPaths = ((profile['dllPaths'] as List?) ?? const [])
+        .map((value) => value.toString())
+        .toList();
+    final importedNames = _importedDlls
+        .where((dll) => dllPaths.contains(dll['path']?.toString()))
+        .map((dll) => dll['name']?.toString() ?? 'Mod DLL')
+        .toList();
     final mods = <String>[
       if (profile['onePlayer'] == true) 'OnePlayer',
       if (profile['color'] == true) 'Color',
+      ...importedNames,
     ];
 
     showModalBottomSheet<void>(
@@ -208,6 +305,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       builder: (_) => VirtualEnvironmentPage(
                         profileName: name,
                         selectedMods: mods,
+                        importedDllPaths: dllPaths,
                       ),
                     ),
                   );
@@ -368,9 +466,15 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 final profile = _profiles[index];
                 final rawIndex = profile['icon'] as int? ?? 0;
                 final iconIndex = rawIndex.clamp(0, _icons.length - 1).toInt();
+                final selectedPaths = ((profile['dllPaths'] as List?) ?? const [])
+                    .map((value) => value.toString())
+                    .toList();
                 final activeMods = <String>[
                   if (profile['onePlayer'] == true) 'OnePlayer',
                   if (profile['color'] == true) 'Color',
+                  ..._importedDlls
+                      .where((dll) => selectedPaths.contains(dll['path']?.toString()))
+                      .map((dll) => dll['name']?.toString() ?? 'Mod DLL'),
                 ];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 9),
