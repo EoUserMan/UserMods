@@ -18,7 +18,7 @@ O UserMods não cria conta própria.
 
 O token fica no armazenamento seguro do Android. A senha Google não é solicitada nem armazenada pelo UserMods.
 
-O Friend Code é identificador, não senha. A função de proprietário usa o código configurado no servidor. A associação inicial deve ser feita pelo proprietário antes de distribuir o APK, porque o Friend Code por si só não prova quem está usando a conta.
+O Friend Code é identificador, não senha. A primeira conta Google que vincular o código de proprietário recebe o cargo; o Supabase fixa o `sub` Google no registro único `usermods_owner_claim`, para que o cargo não possa ser transferido ao mudar o Friend Code. Faça essa primeira vinculação antes de distribuir o APK, porque o Friend Code por si só não prova quem está usando a conta.
 
 ## Jogar Comigo
 
