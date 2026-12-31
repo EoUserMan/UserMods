@@ -287,12 +287,19 @@ class GameAccountService {
     return info?['installed'] == true;
   }
 
-  static Future<void> launchGame() async {
-    final launched = await _bridge.invokeMethod<bool>('launch') ?? false;
+  static Future<void> launchGame({
+    List<String> selectedMods = const [],
+    List<String> importedDllPaths = const [],
+  }) async {
+    final launched = await _bridge.invokeMethod<bool>('launchWithMods', {
+          'selectedMods': selectedMods,
+          'importedDllPaths': importedDllPaths,
+        }) ??
+        false;
     if (!launched) {
       throw PlatformException(
-        code: 'GAME_LAUNCH_FAILED',
-        message: 'Não foi possível abrir o Among Us.',
+        code: 'GAME_RUNTIME_LAUNCH_FAILED',
+        message: 'Não foi possível iniciar o runtime Android do Among Us.',
       );
     }
   }
