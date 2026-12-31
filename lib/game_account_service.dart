@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'supabase_api.dart';
+
 class GameAccount {
   const GameAccount({
     required this.token,
@@ -39,6 +41,9 @@ class GameAccountService {
   static const String _subjectKey = 'among_us_google_subject';
   static const String _nameKey = 'among_us_google_name';
   static const String _expiryKey = 'among_us_google_expiry';
+  static const String _friendCodeKey = 'usermods_linked_friend_code';
+  static const String _friendCodeSubjectKey = 'usermods_linked_friend_code_subject';
+  static const String _roleKey = 'usermods_account_role';
   static const String _playAfterLoginKey = 'among_us_play_after_login_at';
 
   static Future<GameAccount?> load() async {
@@ -268,6 +273,9 @@ class GameAccountService {
   static Future<void> forgetLocalLogin() async {
     await _secure.delete(key: _tokenKey);
     await _secure.delete(key: _expiryKey);
+    await _secure.delete(key: _friendCodeKey);
+    await _secure.delete(key: _friendCodeSubjectKey);
+    await _secure.delete(key: _roleKey);
     // Mantém o subject e o nome para que o próximo login retorne à mesma conta.
   }
 }
