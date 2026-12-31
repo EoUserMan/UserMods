@@ -1,0 +1,101 @@
+import { adminClient, corsHeaders, json, normalizedFriendCode, validFriendCode, verifyGoogleRequest } from "../_shared/auth.ts";
+
+const OWNER_FRIEND_CODE = "closesense#5474";
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
+
+  const claims = await verifyGoogleRequest(req);
+  if (!claims) return json({ error: "Login oficial expirado ou inválido. Entre novamente pelo site da Innersloth." }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "Envie um Friend Code válido." }, 400);
+  }
+
+  const friendCode = String(body.friendCode ?? "").trim();
+  if (!validFriendCode(friendCode)) {
+    return json({ error: "Friend Code inválido. Use o formato Nome#1234." }, 422);
+  }
+
+  const displayName = String(body.displayName ?? claims.name ?? "").trim().slice(0, 120);
+  const normalized = normalizedFriendCode(friendCode);
+  const isOwnerCode = normalized === normalizedFriendCode(OWNER_FRIEND_CODE);
+
+  try {
+    const supabase = adminClient();
+    const { data: existing, error: readError } = await supabase
+      .from("usermods_game_accounts")
+      .select("google_sub, friend_code, display_name, role")
+      .eq("google_sub", claims.sub)
+      .maybeSingle();
+
+    if (readError) {
+      console.error("Account lookup failed:", readError.message);
+      return json({ error: "Não foi possível consultar sua conta no Supabase." }, 500);
+    }
+
+    let role: "owner" | "user" = existing?.role === "owner" ? "owner" : "user";
+
+    // The owner Friend Code is claimed once on the server. The first Google account
+    // that links it becomes the owner; the unique index prevents another account
+    // from claiming the same Friend Code afterward.
+    if (isOwnerCode) role = "owner";
+
+    if (existing) {
+      const { error } = await supabase
+        .from("usermods_game_accounts")
+        .update({
+          friend_code: friendCode,
+          display_name: displayName,
+          role,
+          updated_at: new Date().toISOString(),
+          last_seen_at: new Date().toISOString(),
+        })
+        .eq("google_sub", claims.sub);
+
+      if (error) {
+        if (error.code === "23505") {
+          return json({ error: "Esse Friend Code já está vinculado a outra conta do UserMods." }, 409);
+        }
+        console.error("Account update failed:", error.message);
+        return json({ error: "Não foi possível salvar seu Friend Code." }, 500);
+      }
+    } else {
+      const { error } = await supabase
+        .from("usermods_game_accounts")
+        .insert({
+          google_sub: claims.sub,
+          friend_code: friendCode,
+          display_name: displayName,
+          role,
+        });
+
+      if (error) {
+        if (error.code === "23505") {
+          return json({ error: "Esse Friend Code já está vinculado a outra conta do UserMods." }, 409);
+        }
+        console.error("Account insert failed:", error.message);
+        return json({ error: "Não foi possível criar sua identidade no Supabase." }, 500);
+      }
+    }
+
+    return json({
+      ok: true,
+      profile: {
+        friendCode,
+        displayName,
+        role,
+        isOwner: role === "owner",
+      },
+    });
+  } catch (error) {
+    console.error("Account linking failed:", error instanceof Error ? error.message : "unknown");
+    return json({ error: "O serviço de conta está temporariamente indisponível." }, 500);
+  }
+});
