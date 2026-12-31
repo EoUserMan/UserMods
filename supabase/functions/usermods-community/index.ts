@@ -1,4 +1,4 @@
-import { adminClient, corsHeaders, json, verifyGoogleRequest } from "../_shared/auth.ts";
+import { adminClient, corsHeaders, json, verifyGoogleRequest } from "./_shared/auth.ts";
 
 type Account = {
   google_sub: string;
