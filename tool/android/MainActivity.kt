@@ -327,9 +327,10 @@ class MainActivity : FlutterActivity() {
         val value = source.dataString?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (!loginRequestActive()) return null
         val uri = Uri.parse(value)
+        val mergeError = uri.path == "/merge-error"
         if (uri.scheme != "https" ||
             uri.host?.lowercase() != "accounts.innersloth.com" ||
-            uri.getQueryParameter("token").isNullOrBlank()
+            (!mergeError && uri.getQueryParameter("token").isNullOrBlank())
         ) {
             return null
         }
