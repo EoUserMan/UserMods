@@ -19,18 +19,19 @@ void main() {
     expect(find.text('Painel UserMods'), findsWidgets);
     expect(find.text('Perfis'), findsWidgets);
     expect(find.text('Mods'), findsWidgets);
+    expect(find.text('Jogar'), findsWidgets);
     expect(find.text('Optimizar'), findsWidgets);
     expect(find.text('Logs'), findsWidgets);
     expect(find.text('Início'), findsNothing);
   });
 
-  testWidgets('settings page displays 50 preferences and the extra room switch', (tester) async {
+  testWidgets('settings page displays 50 preferences and Jogar Comigo shortcut', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
     await tester.pumpAndSettle();
 
     expect(find.text('50 ajustes + sala'), findsOneWidget);
     expect(find.text('Notificar quando EoUser abrir sala'), findsOneWidget);
-    expect(find.text('ABRIR SALA PARA JOGAR COMIGO'), findsOneWidget);
+    expect(find.text('JOGAR COMIGO'), findsOneWidget);
   });
 
   testWidgets('game control panel starts in automatic keyboard and mouse mode', (tester) async {
