@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,6 +33,7 @@ class GameAccountService {
   static const MethodChannel _bridge =
       MethodChannel('com.eouser.usermods/among');
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
+  static final ValueNotifier<int> identityChanges = ValueNotifier<int>(0);
 
   static const String googleClientId =
       '229679017402-kjalm0imngijq5q4vhesmsvqqgm2h5t7.apps.googleusercontent.com';
@@ -124,6 +126,7 @@ class GameAccountService {
     await _secure.write(key: _friendCodeKey, value: linkedCode);
     await _secure.write(key: _friendCodeSubjectKey, value: account.subject);
     await _secure.write(key: _roleKey, value: role);
+    identityChanges.value++;
     return Map<String, dynamic>.from(profile);
   }
 
@@ -212,6 +215,7 @@ class GameAccountService {
     await _secure.write(key: _subjectKey, value: subject);
     await _secure.write(key: _nameKey, value: name);
     await _secure.write(key: _expiryKey, value: expiry.toIso8601String());
+    identityChanges.value++;
 
     return GameAccount(
       token: token,
@@ -355,6 +359,7 @@ class GameAccountService {
     await _secure.delete(key: _friendCodeKey);
     await _secure.delete(key: _friendCodeSubjectKey);
     await _secure.delete(key: _roleKey);
+    identityChanges.value++;
     // Mantém o subject e o nome para que o próximo login retorne à mesma conta.
   }
 }
