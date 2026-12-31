@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account_page.dart';
 import 'installer_page.dart';
 import 'profiles_page.dart';
+import 'panel_page.dart';
+import 'settings_page.dart';
 
 const Color ink = Color(0xFF050505);
 const Color panel = Color(0xFF111111);
@@ -115,9 +117,14 @@ class UserModsShell extends StatefulWidget {
 }
 class _UserModsShellState extends State<UserModsShell> {
   int _tab = 0;
-  static const List<Widget> _pages = [ProfilesPage(), ModsPage(), OptimizationPage(), LogsPage()];
-  static const _titles = ['Perfis', 'Biblioteca de mods', 'Optimizar', 'Logs'];
+  static const List<Widget> _pages = [
+    UserModsPanelPage(), ProfilesPage(), ModsPage(), OptimizationPage(), LogsPage()
+  ];
+  static const _titles = [
+    'Painel UserMods', 'Perfis', 'Biblioteca de mods', 'Optimizar', 'Logs'
+  ];
   static const _subtitles = [
+    'Controles de jogo, periféricos e interface.',
     'Seus ambientes e configurações salvos.',
     'Arquivos locais e ferramentas disponíveis.',
     'Preferências de desempenho do UserMods.',
@@ -125,6 +132,8 @@ class _UserModsShellState extends State<UserModsShell> {
   ];
   void _openAccount() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+  void _openSettings() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ink,
@@ -143,8 +152,13 @@ class _UserModsShellState extends State<UserModsShell> {
           ])),
           Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
             decoration: BoxDecoration(color: panel, border: Border.all(color: line), borderRadius: BorderRadius.circular(7)),
-            child: const Text('2.1', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
+            child: const Text('2.3', style: TextStyle(color: paper, fontSize: 9, fontWeight: FontWeight.w900))),
           const SizedBox(width: 5),
+          IconButton(tooltip: 'Configurações', onPressed: _openSettings,
+            style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            icon: const Icon(Icons.settings_outlined, size: 20)),
+          const SizedBox(width: 4),
           IconButton(tooltip: 'Conta do Among Us', onPressed: _openAccount,
             style: IconButton.styleFrom(backgroundColor: panel, side: const BorderSide(color: line),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
@@ -169,7 +183,7 @@ class _UserModsShellState extends State<UserModsShell> {
           ])),
           Container(width: 42, height: 42,
             decoration: BoxDecoration(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12)),
-            child: Icon([Icons.folder_copy_outlined, Icons.extension_outlined, Icons.tune_rounded, Icons.terminal_rounded][_tab],
+            child: Icon([Icons.tune_rounded, Icons.folder_copy_outlined, Icons.extension_outlined, Icons.speed_rounded, Icons.terminal_rounded][_tab],
               color: paper, size: 22)),
         ]),
       ),
@@ -183,9 +197,10 @@ class _UserModsShellState extends State<UserModsShell> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.tune_outlined, size: 19), selectedIcon: Icon(Icons.tune_rounded, size: 19), label: 'Painel'),
           NavigationDestination(icon: Icon(Icons.folder_open_outlined, size: 19), selectedIcon: Icon(Icons.folder_rounded, size: 19), label: 'Perfis'),
           NavigationDestination(icon: Icon(Icons.extension_outlined, size: 19), selectedIcon: Icon(Icons.extension_rounded, size: 19), label: 'Mods'),
-          NavigationDestination(icon: Icon(Icons.tune_outlined, size: 19), selectedIcon: Icon(Icons.tune_rounded, size: 19), label: 'Optimizar'),
+          NavigationDestination(icon: Icon(Icons.speed_outlined, size: 19), selectedIcon: Icon(Icons.speed_rounded, size: 19), label: 'Optimizar'),
           NavigationDestination(icon: Icon(Icons.terminal_outlined, size: 19), selectedIcon: Icon(Icons.terminal_rounded, size: 19), label: 'Logs'),
         ],
       ),
