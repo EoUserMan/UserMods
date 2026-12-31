@@ -75,7 +75,7 @@ class GameAccountService {
       'loginHint': loginHint,
     }) ?? false;
     if (!opened) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'LOGIN_BROWSER_UNAVAILABLE',
         message: 'Não foi possível abrir o navegador para o login oficial.',
       );
