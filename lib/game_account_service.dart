@@ -304,6 +304,26 @@ class GameAccountService {
     }
   }
 
+  /// Sends a custom HTTPS region to Among Us using its supported
+  /// amongus://init deep link. The game itself stores the region.
+  static Future<void> installRegion({
+    required String name,
+    required String serverUrl,
+    int port = 443,
+  }) async {
+    final opened = await _bridge.invokeMethod<bool>('installRegion', {
+      'name': name,
+      'serverUrl': serverUrl,
+      'port': port,
+    }) ?? false;
+    if (!opened) {
+      throw PlatformException(
+        code: 'REGION_INSTALL_FAILED',
+        message: 'Among Us não aceitou a solicitação para adicionar a região.',
+      );
+    }
+  }
+
   static Future<void> markPlayAfterLogin() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(
